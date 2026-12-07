@@ -1,9 +1,8 @@
-// MERKEZI SES, MIKROFON, GEMINI ANALIZ VE KILITLI ASAMA MOTORU
 (function () {
   if (window.__KURAN_CORE_LOADED__) return;
   window.__KURAN_CORE_LOADED__ = true;
 
-  const GEMINI_URL = "https://kuran-asistan.netlify.app/.netlify/functions/gemini";
+  const GEMINI_URL = "/.netlify/functions/gemini";
 
   const HARF_DOSYA_MAP = {
     "ا": "alif", "أ": "alif", "إ": "alif", "آ": "alif",
@@ -17,38 +16,32 @@
   };
 
   let activeAudio = null;
-  let mediaRecorder = null;
-  let mediaStream = null;
-  let audioChunks = [];
   let lastRecordedUrl = null;
-  let lastRecordedBlob = null;
-  let activeRecordBtn = null;
+  let isRecording = false;
 
-  function stopAllMedia() {
+  function hideStopButtons(root) {
+    (root || document).querySelectorAll("button").forEach(btn => {
+      const t = (btn.textContent || "").trim();
+      if (/kaydı durdur/i.test(t)) {
+        btn.style.display = "none";
+      } else {
+        btn.disabled = false;
+        btn.removeAttribute("disabled");
+        btn.style.pointerEvents = "auto";
+        btn.style.opacity = "1";
+      }
+    });
+  }
+
+  function stopAllAudio() {
     try {
       if (activeAudio) {
         activeAudio.pause();
         activeAudio.currentTime = 0;
         activeAudio = null;
       }
-    } catch (e) {}
-    try {
       if (window.speechSynthesis) window.speechSynthesis.cancel();
     } catch (e) {}
-    try {
-      if (mediaRecorder && mediaRecorder.state !== "inactive") {
-        mediaRecorder.stop();
-      }
-    } catch (e) {}
-  }
-
-  function unlockButtons(root) {
-    (root || document).querySelectorAll("button").forEach(btn => {
-      btn.disabled = false;
-      btn.removeAttribute("disabled");
-      btn.style.pointerEvents = "auto";
-      btn.style.opacity = "1";
-    });
   }
 
   function getCardContainer(el) {
@@ -61,12 +54,8 @@
       const t = (el.textContent || "").trim();
       return t.length > 0 && t.length <= 120 && /[\u0600-\u06FF]/.test(t);
     });
-    if (!candidates.length) return "";
-    candidates.sort((a, b) => {
-      const fsA = parseFloat(window.getComputedStyle(a).fontSize) || 14;
-      const fsB = parseFloat(window.getComputedStyle(b).fontSize) || 14;
-      return fsB - fsA;
-    });
+    if (!candidates.length) return "ا";
+    candidates.sort((a, b) => (parseFloat(getComputedStyle(b).fontSize) || 14) - (parseFloat(getComputedStyle(a).fontSize) || 14));
     return candidates[0].textContent.trim();
   }
 
@@ -75,7 +64,7 @@
     if (!box) {
       box = document.createElement("div");
       box.className = "ai-live-status-box";
-      box.style.cssText = "margin:12px auto;padding:10px 14px;border-radius:10px;background:#f4f7f5;border:1px solid #cde0d5;color:#1b4332;font-size:14px;font-weight:500;text-align:center;max-width:440px;line-height:1.45;";
+      box.style.cssText = "margin:12px auto;padding:12px 14px;border-radius:10px;background:#f4f7f5;border:1px solid #cde0d5;color:#1b4332;font-size:14px;font-weight:500;text-align:center;max-width:440px;line-height:1.45;";
       const parent = referenceBtn.parentElement || container;
       parent.parentNode.insertBefore(box, parent);
     }
@@ -83,197 +72,216 @@
   }
 
   function playSingleExample(targetText, statusBox) {
-    stopAllMedia();
+    stopAllAudio();
     const clean = (targetText || "").replace(/[\u064B-\u065F\u0670\s]/g, "");
     if (clean.length === 1 && HARF_DOSYA_MAP[clean]) {
       const file = HARF_DOSYA_MAP[clean];
-      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=3`);
-      if (statusBox) statusBox.textContent = `🔊 Harf telaffuzu çalınıyor: ${targetText}`;
-      activeAudio.play().catch(err => {
-        if (statusBox) statusBox.textContent = "Ses oynatılamadı, mikrofonla doğrudan okuyabilirsiniz.";
+      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=4`);
+      statusBox.textContent = `🔊 Harf telaffuzu çalınıyor: ${targetText}`;
+      activeAudio.play().catch(() => {
+        statusBox.textContent = "Ses oynatılamadı, mikrofona basıp doğrudan söyleyebilirsiniz.";
       });
       return;
     }
-
-    // Kısa kelime / tecvid / ayet örneği için yalnızca ekrandaki metni okuyan tekil ses
     const encoded = encodeURIComponent(targetText);
     activeAudio = new Audio(`https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${encoded}`);
-    if (statusBox) statusBox.textContent = `🔊 Ekrandaki örnek okunuyor: ${targetText}`;
+    statusBox.textContent = `🔊 Ekrandaki örnek okunuyor: ${targetText}`;
     activeAudio.play().catch(() => {
-      if (statusBox) statusBox.textContent = "Örnek ses çalınamadı, mikrofona basıp okuyabilirsiniz.";
+      statusBox.textContent = "Örnek ses çalınamadı, mikrofona basıp okuyabilirsiniz.";
     });
   }
 
-  async function analyzeAudioWithGemini(blob, targetText, statusBox, container) {
-    if (statusBox) statusBox.textContent = "⏳ Yapay zeka okuyuşunuzu dinliyor ve analiz ediyor...";
-    const reader = new FileReader();
-    reader.readAsDataURL(blob);
-    reader.onloadend = async () => {
-      try {
-        const base64Data = reader.result.split(",")[1];
-        const mimeType = blob.type || "audio/webm";
-        const prompt = `Sen uzman bir Kur'an-ı Kerim ve tecvid öğretmenisin. Öğrenci ekrandaki şu Arapça harfi/kelimeyi/ayeti okumaya çalıştı: "${targetText}". Ekteki ses kaydını dikkatle dinle.
-1) Öğrenci doğru okuduysa cevabının en başına [BASARILI] yaz, ardından puanını (örneğin %90) ve kısa tebrik mesajını yaz.
-2) Öğrenci yanlış okuduysa, eksik okuduysa veya ses anlaşılmıyorsa cevabının en başına [TEKRAR] yaz, hatasını nazikçe açıkla ve tekrar denemesini iste.
-Sadece Türkçe ve net cevap ver.`;
-
-        const response = await fetch(GEMINI_URL, {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            contents: [{
-              parts: [
-                { text: prompt },
-                { inline_data: { mime_type: mimeType, data: base64Data } }
-              ]
-            }]
-          })
-        });
-
-        const data = await response.json();
-        const text = data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
-        if (!text) {
-          statusBox.textContent = "⚠️ Yapay zeka yanıtı alınamadı. 'Kendi Sesimi Dinle' ile kaydınızı kontrol edip tekrar deneyin.";
-          return;
-        }
-
-        const passed = text.includes("[BASARILI]");
-        const cleanReply = text.replace("[BASARILI]", "").replace("[TEKRAR]", "").trim();
-        statusBox.style.background = passed ? "#e6f4ea" : "#fce8e6";
-        statusBox.style.borderColor = passed ? "#34a853" : "#ea4335";
-        statusBox.style.color = passed ? "#137333" : "#c5221f";
-        statusBox.innerHTML = `${passed ? "🎉 <strong>Tebrikler! Aşama Onaylandı:</strong> " : "🔄 <strong>Tekrar Deneyelim:</strong> "}${cleanReply}`;
-
-        if (passed) {
-          // Onaylandıysa varsa sonraki aşama / devam butonunu aç
-          const nextBtn = Array.from(container.querySelectorAll("button")).find(b =>
-            /sonraki|devam|tamamla|başla/i.test(b.textContent)
-          );
-          if (nextBtn) {
-            nextBtn.disabled = false;
-            nextBtn.style.display = "inline-block";
-          }
-          // Zorunlu seviye testindeyse testi kapatıp ana ekrana geçir
-          if (container.innerText.includes("Zorunlu Kısa Okuma Testi") || container.innerText.includes("Öğrenme yolunu birlikte belirleyelim")) {
-            localStorage.setItem("kuran_onboarding_done", "true");
-            localStorage.setItem("kuran_ai_level", cleanReply);
-            setTimeout(() => {
-              const overlay = container.closest("[class*='overlay'], [class*='modal']") || container;
-              overlay.style.display = "none";
-            }, 2500);
-          }
-        }
-      } catch (err) {
-        statusBox.textContent = "⚠️ Bağlantı hatası oluştu: " + err.message;
-      }
-    };
+  function blobToBase64(blob) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onloadend = () => resolve(reader.result.split(",")[1]);
+      reader.onerror = reject;
+      reader.readAsDataURL(blob);
+    });
   }
 
-  async function startRecording(btn, container, statusBox, targetText) {
-    stopAllMedia();
+  async function sendToGemini(blob, transcript, targetText, statusBox, container) {
+    statusBox.style.background = "#eef4ff";
+    statusBox.style.borderColor = "#90caf9";
+    statusBox.style.color = "#0d47a1";
+    statusBox.textContent = "⏳ 4 saniyelik kayıt tamamlandı! Yapay zeka dinliyor ve denetliyor...";
+
     try {
-      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const mime = MediaRecorder.isTypeSupported("audio/webm") ? "audio/webm" : "";
-      mediaRecorder = mime ? new MediaRecorder(mediaStream, { mimeType: mime }) : new MediaRecorder(mediaStream);
-      audioChunks = [];
+      const base64Audio = await blobToBase64(blob);
+      const mimeType = (blob.type || "audio/webm").split(";")[0];
+      const prompt = `Sen uzman bir Kur'an-ı Kerim ve Elifba öğretmenisin. Öğrenci ekrandaki şu Arapça harfi/örneği okumaya çalıştı: "${targetText}".
+Tarayıcı ses tanıma metni (varsa): "${transcript || "yok"}".
+Ekteki 4 saniyelik ses kaydını dikkatle dinle ve öğrencinin telaffuzunu değerlendir:
+- Eğer harfi veya kelimeyi doğru okuduysa cevabının en başına [BASARILI] yaz, ardından kısa tebrik mesajı ve puanını (%85-%100) yaz.
+- Eğer yanlış okuduysa, hiç ses gelmediyse veya farklı bir harf söylediyse cevabının en başına [TEKRAR] yaz, hatasını nazikçe söyle ve tekrar denemesini iste.
+Cevabın kısa, net ve tamamen Türkçe olsun.`;
 
-      mediaRecorder.ondataavailable = e => {
-        if (e.data && e.data.size > 0) audioChunks.push(e.data);
-      };
+      const res = await fetch(GEMINI_URL, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          contents: [{
+            parts: [
+              { text: prompt },
+              { inline_data: { mime_type: mimeType, data: base64Audio } }
+            ]
+          }]
+        })
+      });
 
-      mediaRecorder.onstop = () => {
-        if (mediaStream) {
-          mediaStream.getTracks().forEach(t => t.stop());
-          mediaStream = null;
+      const data = await res.json();
+      const reply = data?.text || data?.reply || data?.candidates?.[0]?.content?.parts?.[0]?.text || "";
+
+      if (!reply) {
+        const errDetail = data?.error?.message || data?.error || "Sunucu boş yanıt döndürdü";
+        statusBox.style.background = "#fce8e6";
+        statusBox.style.borderColor = "#ea4335";
+        statusBox.style.color = "#c5221f";
+        statusBox.textContent = `⚠️ Yapay zeka yanıt veremedi (${errDetail}). Tekrar deneyin.`;
+        return;
+      }
+
+      const passed = reply.includes("[BASARILI]");
+      const cleanText = reply.replace("[BASARILI]", "").replace("[TEKRAR]", "").trim();
+      statusBox.style.background = passed ? "#e6f4ea" : "#fce8e6";
+      statusBox.style.borderColor = passed ? "#34a853" : "#ea4335";
+      statusBox.style.color = passed ? "#137333" : "#c5221f";
+      statusBox.innerHTML = `${passed ? "🎉 <strong>Onaylandı:</strong> " : "🔄 <strong>Tekrar Deneyin:</strong> "}${cleanText}`;
+
+      if (passed) {
+        const nextBtn = Array.from(container.querySelectorAll("button")).find(b =>
+          /sonraki|devam|tamamla|başla/i.test(b.textContent)
+        );
+        if (nextBtn) {
+          nextBtn.disabled = false;
+          nextBtn.style.display = "inline-block";
         }
-        lastRecordedBlob = new Blob(audioChunks, { type: mediaRecorder.mimeType || "audio/webm" });
-        lastRecordedUrl = URL.createObjectURL(lastRecordedBlob);
-        if (activeRecordBtn) {
-          activeRecordBtn.textContent = "Mikrofona Bas ve Söyle";
-          activeRecordBtn.style.backgroundColor = "";
-          activeRecordBtn = null;
-        }
-        unlockButtons(container);
-        analyzeAudioWithGemini(lastRecordedBlob, targetText, statusBox, container);
-      };
-
-      mediaRecorder.start();
-      activeRecordBtn = btn;
-      btn.textContent = "⏹️ Kaydı Durdur ve Gönder";
-      btn.style.backgroundColor = "#c5221f";
-      btn.style.color = "#ffffff";
-      unlockButtons(container);
-      statusBox.style.background = "#fff8e1";
-      statusBox.style.borderColor = "#fbbc04";
-      statusBox.style.color = "#7a4f01";
-      statusBox.textContent = "🎙️ Dinliyorum... Ekrandaki örneği sesli okuyup 'Kaydı Durdur' butonuna basın.";
+      }
     } catch (err) {
-      statusBox.textContent = "❌ Mikrofon açılamadı (" + err.message + "). Tarayıcı adres çubuğundan mikrofon izni verin.";
+      statusBox.style.background = "#fce8e6";
+      statusBox.style.borderColor = "#ea4335";
+      statusBox.style.color = "#c5221f";
+      statusBox.textContent = "⚠️ Bağlantı hatası: " + err.message;
     }
   }
 
-  // Tüm tıklamaları en üst seviyede (capture phase) yakala ve çakışmaları önle
+  async function recordFourSeconds(btn, container, statusBox, targetText) {
+    if (isRecording) return;
+    stopAllAudio();
+
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      isRecording = true;
+      const origLabel = btn.textContent;
+      const chunks = [];
+      let transcript = "";
+
+      // Destekliyorsa paralel olarak SpeechRecognition da çalıştır
+      let recog = null;
+      try {
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          recog = new SR();
+          recog.lang = "ar-SA";
+          recog.continuous = false;
+          recog.onresult = ev => {
+            transcript = Array.from(ev.results).map(r => r[0].transcript).join(" ");
+          };
+          recog.start();
+        }
+      } catch (e) {}
+
+      const recorder = new MediaRecorder(stream);
+      recorder.ondataavailable = e => { if (e.data && e.data.size > 0) chunks.push(e.data); };
+
+      recorder.onstop = () => {
+        isRecording = false;
+        stream.getTracks().forEach(t => t.stop());
+        try { if (recog) recog.stop(); } catch (e) {}
+        btn.textContent = origLabel;
+        btn.style.backgroundColor = "";
+        hideStopButtons(container);
+
+        const blob = new Blob(chunks, { type: recorder.mimeType || "audio/webm" });
+        lastRecordedUrl = URL.createObjectURL(blob);
+        sendToGemini(blob, transcript, targetText, statusBox, container);
+      };
+
+      recorder.start();
+      let kalan = 4;
+      btn.style.backgroundColor = "#c5221f";
+      btn.style.color = "#ffffff";
+      btn.textContent = `🎙️ Dinliyorum (${kalan} sn)...`;
+      statusBox.style.background = "#fff8e1";
+      statusBox.style.borderColor = "#fbbc04";
+      statusBox.style.color = "#7a4f01";
+      statusBox.textContent = `🎙️ Şimdi "${targetText}" harfini söyleyin... (${kalan} saniye kaldı)`;
+
+      const timer = setInterval(() => {
+        kalan -= 1;
+        if (kalan > 0) {
+          btn.textContent = `🎙️ Dinliyorum (${kalan} sn)...`;
+          statusBox.textContent = `🎙️ Şimdi "${targetText}" harfini söyleyin... (${kalan} saniye kaldı)`;
+        } else {
+          clearInterval(timer);
+          if (recorder.state !== "inactive") recorder.stop();
+        }
+      }, 1000);
+
+    } catch (err) {
+      isRecording = false;
+      statusBox.textContent = "❌ Mikrofon açılamadı: " + err.message;
+    }
+  }
+
   document.addEventListener("click", function (e) {
     const btn = e.target.closest("button");
     if (!btn) return;
     const label = (btn.textContent || "").trim();
     const container = getCardContainer(btn);
-    unlockButtons(container);
 
-    // 1. KAPATMA (X) BUTONU
     if (label === "X" || label === "×" || btn.getAttribute("aria-label")?.toLowerCase().includes("kapat")) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      stopAllMedia();
+      stopAllAudio();
       const modal = btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='overlay']");
       if (modal) modal.style.display = "none";
       return;
     }
 
-    // 2. DİNLEME BUTONLARI
     if (/telaffuzu dinle|doğrusunu dinle|örneği dinle|sureyi dinle|ayeti dinle/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const target = findArabicTarget(container) || "ا";
+      const target = findArabicTarget(container);
       const statusBox = ensureStatusBox(container, btn);
       playSingleExample(target, statusBox);
       return;
     }
 
-    // 3. MİKROFON BAŞLAT / DURDUR
     if (/mikrofona bas|sesli oku|mikrofonla uygula/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
-      const target = findArabicTarget(container) || "ا";
+      const target = findArabicTarget(container);
       const statusBox = ensureStatusBox(container, btn);
-      startRecording(btn, container, statusBox, target);
+      recordFourSeconds(btn, container, statusBox, target);
       return;
     }
 
-    if (/durdur/i.test(label)) {
-      e.preventDefault();
-      e.stopImmediatePropagation();
-      stopAllMedia();
-      return;
-    }
-
-    // 4. KENDİ SESİNİ TEKRAR DİNLE
     if (/kendi sesimi dinle|tekrar dinle|geri dinle/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
       const statusBox = ensureStatusBox(container, btn);
       if (lastRecordedUrl) {
-        stopAllMedia();
+        stopAllAudio();
         activeAudio = new Audio(lastRecordedUrl);
-        statusBox.textContent = "🎧 Kendi ses kaydınız oynatılıyor...";
+        statusBox.textContent = "🎧 Kendi ses kaydınız çalınıyor...";
         activeAudio.play();
       } else {
-        statusBox.textContent = "ℹ️ Henüz ses kaydı yok. Önce mikrofona basıp okuyun.";
+        statusBox.textContent = "ℹ️ Önce mikrofona basıp 4 saniye içinde okuyun.";
       }
       return;
     }
   }, true);
 
-  // Sayfa yüklendiğinde tüm pasif butonların kilidini aç
-  setInterval(() => unlockButtons(document), 1500);
+  setInterval(() => hideStopButtons(document), 1000);
 })();
