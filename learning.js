@@ -459,7 +459,7 @@ function openLetter(letter) {
   const letterIndex = arabicLetters.findIndex((item) => item.character === letter.character);
   const firstIncompleteIndex = arabicLetters.findIndex((item) => !rewards.learnedLetters.includes(item.character));
   if (letterIndex > firstIncompleteIndex && firstIncompleteIndex !== -1) {
-    showLearningNotice('Bu harfi açmak için önceki harfin telaffuz onayını tamamlayın.');
+    showLearningNotice('Önce sarı çerçeveli sıradaki harfi tamamlamalısın.');
     return;
   }
   activeLetter = letter;
@@ -524,8 +524,15 @@ if (isKidsContext()) {
 document.querySelector('#letter-grid')?.addEventListener('click', (event) => {
   const card = event.target.closest('[data-letter-index]');
   if (!card) return;
-  const letter = arabicLetters[Number(card.dataset.letterIndex)];
-  if (letter) openLetter(letter);
+  const letterIndex = Number(card.dataset.letterIndex);
+  const letter = arabicLetters[letterIndex];
+  if (!letter) return;
+  const firstIncompleteIndex = arabicLetters.findIndex((item) => !rewards.learnedLetters.includes(item.character));
+  if (letterIndex > firstIncompleteIndex && firstIncompleteIndex !== -1) {
+    showLearningNotice('Önce sarı çerçeveli sıradaki harfi tamamlamalısın.');
+    return;
+  }
+  openLetter(letter);
 });
 
 document.querySelectorAll('[data-close-letter]').forEach((button) => {

@@ -298,9 +298,14 @@ async function handleSurahAiAction(event) {
   const action = button.dataset.aiAction;
 
   if (action === 'listen-ayah') {
-    window.KuranAI?.playEveryAyah?.(Number(button.dataset.surahNumber), Number(button.dataset.ayahNumber), playerStatus);
+    const ayahIndex = Number(button.dataset.ayahNumber) - 1;
+    const exactText = selectedSurah.verses[ayahIndex]?.arabic;
+    window.KuranAI?.stopTargetAudio?.();
+    window.KuranAI?.speakExactText?.(exactText || '', playerStatus);
   } else if (action === 'listen-surah') {
-    window.KuranAI?.playEveryAyah?.(Number(button.dataset.surahNumber), 1, playerStatus);
+    const exactText = selectedSurah.verses.map((verse) => verse.arabic).join(' ');
+    window.KuranAI?.stopTargetAudio?.();
+    window.KuranAI?.speakExactText?.(exactText, playerStatus);
   } else if (action === 'replay-self') {
     window.KuranAI?.replayRecording?.(playerStatus);
   } else if (action === 'stop-self') {

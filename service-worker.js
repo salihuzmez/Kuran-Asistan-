@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kuran-asistan-v16';
+const CACHE_NAME = 'kuran-asistan-v17';
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(['./', './index.html', './cocuklar.html', './yetiskinler.html', './sureler.html'])) .then(() => self.skipWaiting()));

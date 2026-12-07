@@ -262,7 +262,10 @@ function renderTajwidWorkspace(rule) {
     const controls = createElement('div', 'tecvid-example-controls');
     const listen = createElement('button', 'button button-soft', 'Örneği Dinle');
     listen.type = 'button';
-    listen.addEventListener('click', () => window.KuranAI?.speakExactText?.(example, status));
+    listen.addEventListener('click', () => {
+      window.KuranAI?.stopTargetAudio?.();
+      window.KuranAI?.speakExactText?.(example, status);
+    });
     const mic = createElement('button', 'button button-primary', 'Mikrofonla Uygula');
     mic.type = 'button';
     mic.addEventListener('click', () => startTajwidRecording(rule, example, mic, status));
