@@ -277,7 +277,13 @@ if (practice) {
 
     try {
       mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const preferredTypes = [
+        'audio/ogg;codecs=opus',
+        'audio/ogg',
+        'audio/webm;codecs=opus',
+        'audio/webm',
+        'audio/mp4',
+      ];
       const mimeType = preferredTypes.find((type) => MediaRecorder.isTypeSupported(type));
       mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
       mediaRecorder.ondataavailable = (event) => {
@@ -315,6 +321,7 @@ if (practice) {
         else speechStatus.textContent = 'Ses metne dönüştürülemedi. Biraz daha yakından ve yavaşça deneyin.';
       };
       recognition.onerror = (event) => {
+        stopRecording();
         const messages = {
           'not-allowed': 'Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofon erişimine izin verin.',
           'service-not-allowed': 'Tarayıcı konuşma tanıma servisine izin vermedi.',
@@ -327,14 +334,24 @@ if (practice) {
       recognition.onend = () => {
         startButton.disabled = false;
         stopButton.disabled = true;
+        stopRecording();
       };
       recognition.start();
     } catch (error) {
+      stopRecording();
       startButton.disabled = false;
       stopButton.disabled = true;
       console.warn('Ses tanıma başlatılamadı.', error);
       speechStatus.textContent = 'Ses tanıma başlatılamadı. Mikrofon iznini ve HTTPS bağlantısını kontrol edin.';
     }
+  }
+
+  function stopRecording() {
+    if (mediaRecorder?.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    mediaStream?.getTracks().forEach((track) => track.stop());
+    mediaStream = undefined;
   }
 
   function stopSpeechRecognition() {
@@ -346,11 +363,7 @@ if (practice) {
         speechStatus.textContent = 'Ses tanıma durdurulamadı. Sayfayı yenileyip tekrar deneyin.';
       }
     }
-    if (mediaRecorder?.state !== 'inactive') {
-      mediaRecorder.stop();
-    }
-    mediaStream?.getTracks().forEach((track) => track.stop());
-    mediaStream = undefined;
+    stopRecording();
   }
 
   function playRecordedAudio() {
@@ -378,7 +391,8 @@ if (practice) {
     return `https://everyayah.com/data/Alafasy_128kbps/${surah}${ayah}.mp3`;
   }
 
-  function speakArabic(text, target = getCurrentTarget()) {    const everyAyahUrl = getEveryAyahUrl(target);
+  function speakArabic(text, target = getCurrentTarget()) {
+    const everyAyahUrl = getEveryAyahUrl(target);
     if (everyAyahUrl) {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (recordedAudio) recordedAudio.pause();
