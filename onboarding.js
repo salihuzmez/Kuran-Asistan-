@@ -44,7 +44,7 @@ function createOnboarding() {
   if (readProfile()) return;
 
   const overlay = document.createElement('div');
-  overlay.className = 'onboarding-overlay';
+  overlay.className = 'onboarding-overlay is-open';
   overlay.setAttribute('role', 'dialog');
   overlay.setAttribute('aria-modal', 'true');
   overlay.innerHTML = `
@@ -106,6 +106,8 @@ function createOnboarding() {
         };
         saveProfile(profile);
         document.body.classList.remove('onboarding-active');
+        overlay.classList.remove('is-open');
+        overlay.hidden = true;
         overlay.remove();
         redirectForProfile(profile);
         return;
@@ -170,6 +172,8 @@ function createOnboarding() {
           saveProfile(profile);
           status.textContent = `Seviyen belirlendi: ${recommended}`;
           document.body.classList.remove('onboarding-active');
+          overlay.classList.remove('is-open');
+          overlay.hidden = true;
           overlay.remove();
           window.setTimeout(() => redirectForProfile(profile), 900);
         } catch (error) {

@@ -307,7 +307,7 @@ async function startTajwidRecording(rule, example, button, status) {
   const started = await window.KuranAI?.startRecording?.(status);
   if (!started) return;
   button.dataset.phase = 'finish';
-  button.textContent = 'Kaydı Durdur ve Kontrol Et';
+  button.textContent = '4 Saniye Kayıt Başlıyor…';
 }
 
 renderTajwidCards();

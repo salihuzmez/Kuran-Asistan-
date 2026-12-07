@@ -1,6 +1,6 @@
 (function () {
-  if (window.__KURAN_MASTER_V11__) return;
-  window.__KURAN_MASTER_V11__ = true;
+  // Removed patch: no behavior is owned by core-engine.js.
+  return;
 
   const GEMINI_URL = "/.netlify/functions/gemini";
 

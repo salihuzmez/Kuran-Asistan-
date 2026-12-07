@@ -435,6 +435,7 @@ function createLetterCards() {
     card.className = 'letter-card';
     card.dataset.letterIndex = String(index);
     card.classList.toggle('is-complete', complete);
+    card.classList.toggle('is-current', !complete && index === firstIncompleteIndex);
     card.classList.toggle('is-locked', locked);
     card.setAttribute('aria-label', `${letter.name} harfi, ${complete ? 'tamamlandı' : locked ? 'kilitli' : 'çalışılabilir'}`);
 
@@ -551,52 +552,39 @@ if (letterListenButton) {
   };
 }
 
-const letterStopButton = document.querySelector('#letter-stop');
-if (letterStopButton) letterStopButton.onclick = async () => {
-  const status = document.querySelector('#letter-ai-status');
-  const record = document.querySelector('#letter-record');
-  const stop = document.querySelector('#letter-stop');
-  if (record?.dataset.phase !== 'finish') {
-    window.KuranAI?.stopRecording?.(status);
-    if (stop) stop.disabled = true;
-    return;
-  }
-  if (stop) {
-    stop.disabled = true;
-    stop.hidden = true;
-  }
-  if (record) {
-    record.disabled = true;
-    record.textContent = 'Gemini Kontrol Ediliyor…';
-  }
+async function analyzeLetterRecording(record, status) {
+  if (!activeLetter || !record) return;
+
+  record.disabled = true;
+  record.textContent = 'Gemini Kontrol Ediliyor…';
+
   const ready = await window.KuranAI.finishRecording(status);
   if (!ready) {
-    if (record) {
-      record.disabled = false;
-      record.dataset.phase = '';
-      record.textContent = 'Mikrofona Bas ve Söyle';
-    }
-    if (stop) stop.disabled = true;
+    record.disabled = false;
+    record.dataset.phase = '';
+    record.textContent = 'Mikrofona Bas ve Söyle';
     return;
   }
+
   const replay = document.querySelector('#letter-replay');
   if (replay) replay.disabled = false;
+
   try {
     const result = await window.KuranAI.analyzeWithGemini(
-      `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. approved true; accuracy ve pronunciation 0-100; yanlış telaffuzsa false yap.`,
+      `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. accuracy 0-100, pronunciation 0-100; approved alanını doğruluk en az 70 ise true yap. Hatalıysa feedback alanında kısa Türkçe yönlendirme ver.`,
     );
     const accuracy = Number(result.accuracy || 0);
     const pronunciation = Number(result.pronunciation || 0);
-    const approved = result.approved === true && accuracy >= 80 && pronunciation >= 80;
+    const approved = result.approved === true || accuracy >= 70;
+
     if (!approved) {
-      status.textContent = `Henüz onaylanmadı: ${result.feedback || 'Harfi yineleyip tekrar deneyin.'}`;
-      if (record) {
-        record.disabled = false;
-        record.dataset.phase = '';
-        record.textContent = 'Mikrofona Bas ve Söyle';
-      }
+      status.textContent = `Tekrar çalış: doğruluk %${accuracy}. ${result.feedback || 'Harfı daha yavaş ve net söyleyin.'}`;
+      record.disabled = false;
+      record.dataset.phase = '';
+      record.textContent = 'Tekrar Oku';
       return;
     }
+
     if (!rewards.learnedLetters.includes(activeLetter.character)) {
       rewards.learnedLetters.push(activeLetter.character);
       rewards.points += LETTER_DISCOVERY_POINTS;
@@ -605,23 +593,27 @@ if (letterStopButton) letterStopButton.onclick = async () => {
       renderRewards();
       if (isKidsContext()) awardKidsExperience(`letter:${activeLetter.character}`, LETTER_EXPERIENCE_POINTS);
     }
+
     window.KuranAI.celebrate(`${activeLetter.name} harfi tamamlandı! +${LETTER_DISCOVERY_POINTS} puan.`);
-    status.textContent = 'Tebrikler, harfin telaffuzunu doğru tamamladın.';
-    if (record) {
-      record.disabled = false;
-      record.dataset.phase = '';
-      record.textContent = 'Tekrar Söyle';
-    }
+    status.textContent = `Maşallah! Doğruluk %${accuracy}. 2 saniye içinde sıradaki harfe geçiliyor.`;
+    record.disabled = true;
+    record.textContent = 'Harfi Tamamladın';
+
+    const completedCharacter = activeLetter.character;
+    window.setTimeout(() => {
+      closeLetterDialog();
+      const completedIndex = arabicLetters.findIndex((letter) => letter.character === completedCharacter);
+      const nextLetter = arabicLetters[completedIndex + 1];
+      if (nextLetter) openLetter(nextLetter);
+    }, 2000);
   } catch (error) {
     console.error(error);
     status.textContent = 'Gemini doğrulaması yapılamadı. İnternet bağlantısını kontrol edip tekrar deneyin.';
-    if (record) {
-      record.disabled = false;
-      record.dataset.phase = '';
-      record.textContent = 'Mikrofona Bas ve Söyle';
-    }
+    record.disabled = false;
+    record.dataset.phase = '';
+    record.textContent = 'Tekrar Oku';
   }
-};
+}
 
 const letterReplayButton = document.querySelector('#letter-replay');
 if (letterReplayButton) {
@@ -636,25 +628,28 @@ if (letterRecordButton) letterRecordButton.onclick = async (event) => {
   if (!activeLetter) return;
   const button = event.currentTarget;
   const status = document.querySelector('#letter-ai-status');
-  if (button.dataset.phase === 'finish') {
-    document.querySelector('#letter-stop')?.click();
-    return;
-  }
+  if (button.dataset.phase === 'finish') return;
   if (!letterListenRequired) letterListenRequired = true;
   const started = await window.KuranAI?.startRecording?.(status);
   if (!started) return;
-  document.querySelector('#letter-replay')?.removeAttribute('disabled');
-  const stop = document.querySelector('#letter-stop');
-  if (stop) {
-    stop.disabled = false;
-    stop.hidden = false;
-  }
   const replay = document.querySelector('#letter-replay');
   if (replay) replay.disabled = true;
-  button.disabled = false;
-  status.textContent = 'Dinliyorum, harfi söyleyin…';
+  button.disabled = true;
   button.dataset.phase = 'finish';
-  button.textContent = 'Kaydı Durdur ve Kontrol Et';
+
+  let remaining = 4;
+  status.textContent = `Dinliyorum, harfi söyleyin… ${remaining}`;
+  const countdown = window.setInterval(() => {
+    remaining -= 1;
+    status.textContent = remaining > 0
+      ? `Dinliyorum, harfi söyleyin… ${remaining}`
+      : 'Kayıt durduruluyor, Gemini kontrol ediyor…';
+  }, 1000);
+
+  window.setTimeout(async () => {
+    window.clearInterval(countdown);
+    await analyzeLetterRecording(button, status);
+  }, 4000);
 };
 document.querySelector('#letter-dialog')?.addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeLetterDialog();

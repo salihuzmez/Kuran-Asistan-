@@ -90,7 +90,7 @@ function renderVerses() {
       makePracticeButton('button button-soft', 'Sureyi/Ayeti Dinle', 'listen-ayah', surahNumber, ayahNumber),
       makePracticeButton('button button-soft', 'Kendi Sesimi Dinle', 'replay-self'),
       makePracticeButton('button button-primary', 'Ezberi Sesli Oku', 'memorize-ayah', surahNumber, ayahNumber),
-      makePracticeButton('button button-soft', 'Kaydı Durdur', 'stop-self'),
+
     );
     verseSection.append(actions);
     surahText.append(verseSection);
@@ -129,7 +129,6 @@ function renderSurah() {
     makePracticeButton('button button-soft', 'Sureyi/Ayeti Dinle', 'listen-surah', getSurahNumber(), 1),
     makePracticeButton('button button-soft', 'Kendi Sesimi Dinle', 'replay-self'),
     makePracticeButton('button button-primary', 'Ezberi Sesli Oku', 'memorize-surah', getSurahNumber(), 1),
-    makePracticeButton('button button-soft', 'Kaydı Durdur', 'stop-self'),
   );
 
   let profile = null;

@@ -441,6 +441,8 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .mobile-nav { display: none; }
 .lesson-dialog { position: fixed; width: min(420px, calc(100% - 32px)); padding: 27px; border: 1px solid #e7ebe3; border-radius: 18px; background: #fffefa; color: var(--ink); box-shadow: 0 24px 80px rgba(22, 38, 28, .24); }
 .lesson-dialog::backdrop { background: rgba(27, 40, 32, .48); backdrop-filter: blur(3px); pointer-events: none; }
+.lesson-dialog:not([open]), .onboarding-overlay[hidden], .onboarding-overlay:not(.is-open) { display: none !important; pointer-events: none !important; }
+.modal-backdrop:not(.is-open), [class*="overlay"]:not(.is-open), [class*="backdrop"]:not(.is-open) { display: none !important; pointer-events: none !important; }
 .dialog-close { z-index: 5; pointer-events: auto !important; position: absolute; top: 14px; right: 15px; display: grid; width: 31px; height: 31px; place-items: center; border: 0; border-radius: 50%; background: #f0f2ec; color: #6d786f; cursor: pointer; font-size: 22px; line-height: 1; }
 .dialog-arabic { margin: 20px 0 8px; color: #487150; font-family: var(--serif); font-size: 38px; text-align: center; }
 .lesson-dialog h2 { margin: 0; font-family: 'Manrope', sans-serif; font-size: 20px; letter-spacing: -.6px; text-align: center; }
@@ -674,7 +676,9 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .tecvid-example-controls { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; }
 .tecvid-example-controls .button { min-height: 32px; padding: 0 8px; font-size: 8px; }
 .letter-card.is-locked { cursor: not-allowed; filter: grayscale(.45); opacity: .55; }
-.letter-card.is-complete { border-color: #91ad94; background: #edf4ea; }
+.letter-card.is-complete { border-color: #16a34a; background: linear-gradient(135deg, #dcfce7, #bbf7d0); box-shadow: 0 0 0 2px rgba(22, 163, 74, .12); }
+.letter-card.is-complete::after { content: '✓'; position: absolute; top: 5px; right: 6px; display: grid; width: 18px; height: 18px; place-items: center; border-radius: 50%; background: #16a34a; color: #fff; font-size: 11px; }
+.letter-card.is-current { border: 3px solid #d97706; background: linear-gradient(135deg, #fef9c3, #fde68a); box-shadow: 0 0 0 4px rgba(217, 119, 6, .12); }
 .letter-card.is-complete::after { content: '✓'; color: #55785b; font-size: 10px; font-weight: 800; }
 .letter-ai-controls { display: flex; flex-wrap: wrap; justify-content: center; gap: 7px; margin-top: 10px; }
 .letter-ai-status { min-height: 18px; color: #69766c; font-size: 10px; pointer-events: none; }
