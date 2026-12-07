@@ -37,14 +37,14 @@
   const getDone = () => { try { return JSON.parse(localStorage.getItem("kuran_done_direct") || "[]"); } catch { return []; } };
   const addDone = (ch) => { const d = getDone(); if (!d.includes(ch)) { d.push(ch); localStorage.setItem("kuran_done_direct", JSON.stringify(d)); } };
 
-  function openHarfModal(idx) {
+  window.__OPEN_HARF__ = function (idx) {
     const h = HARFLER[idx];
     if (!h) return;
     let m = document.getElementById("direct-harf-modal");
     if (!m) {
       m = document.createElement("div");
       m.id = "direct-harf-modal";
-      m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.7);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
+      m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
       document.body.appendChild(m);
     }
     m.style.display = "flex";
@@ -66,12 +66,12 @@
     `;
 
     const st = document.getElementById("dm-status");
-    document.getElementById("dm-close").onclick = () => { if (activeAudio) activeAudio.pause(); m.style.display = "none"; initDirectGrid(); };
+    document.getElementById("dm-close").onclick = () => { if (activeAudio) activeAudio.pause(); m.style.display = "none"; buildGrid(); };
     document.getElementById("dm-listen").onclick = () => {
       if (activeAudio) activeAudio.pause();
       activeAudio = new Audio(`./audio/harfler/${h.dosya}.mp3`);
       st.textContent = "🔊 " + h.ad + " harfi çalınıyor...";
-      activeAudio.play().catch(() => { st.textContent = "Ses dosyası çalınamadı, mikrofona basıp söyleyebilirsiniz."; });
+      activeAudio.play().catch(() => { st.textContent = "Ses çalınamadı, mikrofona basıp söyleyebilirsiniz."; });
     };
     document.getElementById("dm-replay").onclick = () => {
       if (lastBlobUrl) { if (activeAudio) activeAudio.pause(); activeAudio = new Audio(lastBlobUrl); activeAudio.play(); }
@@ -114,11 +114,11 @@
               const sc = pm ? parseInt(pm[1] || pm[2], 10) : 0;
               if (reply.includes("[BASARILI]") || sc >= 70) {
                 addDone(h.ch);
-                initDirectGrid();
+                buildGrid();
                 st.innerHTML = "🎉 <b>Tebrikler! (%70+ Başarı)</b> " + reply.replace("[BASARILI]", "");
                 if (idx + 1 < HARFLER.length) {
                   st.innerHTML += `<br><small>⏳ 2 saniye içinde <b>${HARFLER[idx + 1].ad}</b> açılıyor...</small>`;
-                  setTimeout(() => openHarfModal(idx + 1), 2000);
+                  setTimeout(() => window.__OPEN_HARF__(idx + 1), 2000);
                 }
               } else {
                 st.innerHTML = "🔄 <b>Tekrar Deneyelim (%70 Altı):</b> " + (reply.replace("[TEKRAR]", "") || "Ses net anlaşılmadı.");
@@ -141,28 +141,27 @@
         st.textContent = "Mikrofon hatası: " + err.message;
       }
     };
-  }
+  };
 
-  function initDirectGrid() {
-    // Mevcut Elifba ızgarasını (içinde Elif ا ve Be ب geçen ilk grid kapsayıcısını) bul
-    const grids = Array.from(document.querySelectorAll("div, ul, section")).filter(el => {
-      if (el.id === "direct-harf-modal" || el.children.length < 10) return false;
-      const t = el.textContent || "";
-      return t.includes("ا") && t.includes("ب") && t.includes("ت") && t.includes("ي");
-    });
-    // En içteki doğrudan harf kutularını tutan kapsayıcıyı seç
-    const container = grids.sort((a, b) => a.children.length - b.children.length)[0];
-    if (!container) return;
+  function buildGrid() {
+    // Sayfadaki Elif (ا) harfini tutan en küçük kutuyu bul ve onun ebeveynini (ızgara konteynerini) al
+    const elIfLeaf = Array.from(document.querySelectorAll("*")).find(el =>
+      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "ا"
+    );
+    const gridContainer = elIfLeaf ? (elIfLeaf.parentElement?.parentElement || elIfLeaf.parentElement) : null;
+    if (!gridContainer || gridContainer.dataset.kuranReady === "1") return;
 
+    gridContainer.dataset.kuranReady = "1";
     const done = getDone();
     let curIdx = HARFLER.findIndex(h => !done.includes(h.ch));
     if (curIdx === -1) curIdx = 0;
 
-    container.innerHTML = "";
-    container.style.display = "grid";
-    container.style.gridTemplateColumns = "repeat(auto-fill, minmax(105px, 1fr))";
-    container.style.gap = "12px";
-    container.style.pointerEvents = "auto";
+    gridContainer.innerHTML = "";
+    gridContainer.style.display = "grid";
+    gridContainer.style.gridTemplateColumns = "repeat(auto-fill, minmax(105px, 1fr))";
+    gridContainer.style.gap = "12px";
+    gridContainer.style.position = "relative";
+    gridContainer.style.zIndex = "9999";
 
     HARFLER.forEach((h, idx) => {
       const isDone = done.includes(h.ch);
@@ -188,19 +187,25 @@
         <div style="font-size:34px;font-weight:700;color:#14532d;line-height:1.2;">${h.ch}</div>
         <div style="font-size:13px;font-weight:600;color:#374151;margin-top:4px;">${h.ad}</div>
       `;
-      card.addEventListener("click", (e) => {
+      card.onclick = (e) => {
         e.preventDefault();
         e.stopPropagation();
         if (!unlocked) {
           alert(`Önce sıradaki "${HARFLER[curIdx].ad}" harfini %70 başarıyla tamamlayın.`);
           return;
         }
-        openHarfModal(idx);
-      });
-      container.appendChild(card);
+        window.__OPEN_HARF__(idx);
+      };
+      gridContainer.appendChild(card);
     });
+    console.log("IZGARA BAGLANDI!");
   }
 
-  window.addEventListener("load", () => setTimeout(initDirectGrid, 400));
-  setTimeout(initDirectGrid, 800);
+  setInterval(() => {
+    const elIfLeaf = Array.from(document.querySelectorAll("*")).find(el =>
+      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "ا"
+    );
+    const parent = elIfLeaf ? (elIfLeaf.parentElement?.parentElement || elIfLeaf.parentElement) : null;
+    if (parent && parent.dataset.kuranReady !== "1") buildGrid();
+  }, 500);
 })();
