@@ -244,14 +244,15 @@ Cevabın kısa, net ve tamamen Türkçe olsun.`;
       e.preventDefault();
       e.stopImmediatePropagation();
       stopAllAudio();
-      const modal = btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='overlay'], [class*='backdrop'], [class*='dialog']") || btn.parentElement?.parentElement;
-      if (modal) {
-        modal.style.display = "none";
-        modal.classList.remove("active", "open", "show");
+      let node = btn.parentElement;
+      while (node && node !== document.body) {
+        const st = getComputedStyle(node);
+        if (st.position === "fixed" || st.position === "absolute" || /modal|overlay|backdrop|dialog|card/i.test(node.className || node.id)) {
+          node.style.display = "none";
+          node.classList.remove("active", "open", "show");
+        }
+        node = node.parentElement;
       }
-      document.querySelectorAll("[class*='overlay'], [class*='backdrop'], .modal").forEach(el => {
-        if (getComputedStyle(el).position === "fixed") el.style.display = "none";
-      });
       return;
     }
 
