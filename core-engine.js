@@ -20,7 +20,6 @@
   let isRecording = false;
   let lastClickedHarfBtn = null;
 
-  // Tebrik animasyonu CSS'i ekle
   const style = document.createElement("style");
   style.textContent = `
     @keyframes kuranCelebrate {
@@ -28,9 +27,52 @@
       50% { transform: scale(1.05); opacity: 1; }
       100% { transform: scale(1); opacity: 1; }
     }
+    @keyframes kuranActivePulse {
+      0%, 100% { box-shadow: 0 0 0 3px rgba(245, 158, 11, 0.35), 0 6px 16px rgba(245, 158, 11, 0.25); }
+      50% { box-shadow: 0 0 0 6px rgba(245, 158, 11, 0.55), 0 8px 20px rgba(245, 158, 11, 0.4); }
+    }
     .kuran-celebrate-anim {
       animation: kuranCelebrate 0.55s ease-out forwards;
       box-shadow: 0 0 24px rgba(52, 168, 83, 0.45) !important;
+    }
+    .kuran-harf-done {
+      background: linear-gradient(135deg, #e8f8ee 0%, #d1f2de 100%) !important;
+      border: 2.5px solid #2e9e5b !important;
+      color: #14532d !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+      cursor: pointer !important;
+      box-shadow: 0 4px 12px rgba(46, 158, 91, 0.22) !important;
+      position: relative;
+    }
+    .kuran-harf-done::after {
+      content: "✓";
+      position: absolute;
+      top: 4px;
+      right: 6px;
+      font-size: 12px;
+      font-weight: 800;
+      color: #15803d;
+      background: #ffffff;
+      border-radius: 50%;
+      width: 18px;
+      height: 18px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 1px 4px rgba(0,0,0,0.15);
+    }
+    .kuran-harf-current {
+      background: linear-gradient(135deg, #fffbeb 0%, #fef3c7 100%) !important;
+      border: 3px solid #f59e0b !important;
+      color: #78350f !important;
+      opacity: 1 !important;
+      filter: none !important;
+      pointer-events: auto !important;
+      cursor: pointer !important;
+      transform: scale(1.03);
+      animation: kuranActivePulse 2s infinite ease-in-out;
     }
   `;
   document.head.appendChild(style);
@@ -53,28 +95,74 @@
     }
   }
 
-  function unlockPastAndCurrentHarfler() {
-    const completed = getCompletedList();
-    const harfButtons = Array.from(document.querySelectorAll("button, [role='button'], .harf-card, [class*='letter'], [class*='harf']")).filter(el => {
-      const t = (el.textContent || "").trim();
-      return t.length > 0 && t.length <= 25 && /[\u0600-\u06FF]/.test(t) && !el.closest("[role='dialog'], .modal, [class*='modal']");
+  function isModalVisible() {
+    return Array.from(document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], [class*='dialog']")).some(m => {
+      const st = getComputedStyle(m);
+      return st.display !== "none" && st.visibility !== "hidden" && m.offsetHeight > 50;
     });
+  }
+
+  function getAllHarfButtons() {
+    return Array.from(document.querySelectorAll("button, [role='button'], .harf-card, [class*='letter'], [class*='harf'], [data-letter], [data-harf]")).filter(el => {
+      if (el.closest("[role='dialog'], .modal, [class*='modal'], [class*='dialog']")) return false;
+      const t = (el.textContent || "").trim();
+      return t.length > 0 && t.length <= 28 && /[\u0600-\u06FF]/.test(t);
+    });
+  }
+
+  function clearStuckOverlays() {
+    document.body.style.pointerEvents = "auto";
+    document.documentElement.style.pointerEvents = "auto";
+    if (!isModalVisible()) {
+      document.body.style.overflow = "";
+      document.querySelectorAll("[class*='overlay'], [class*='backdrop'], .modal-backdrop").forEach(ov => {
+        const st = getComputedStyle(ov);
+        if (st.position === "fixed" && !ov.querySelector("main") && !ov.querySelector("header")) {
+          ov.style.display = "none";
+          ov.style.pointerEvents = "none";
+        }
+      });
+    }
+  }
+
+  function unlockPastAndCurrentHarfler() {
+    clearStuckOverlays();
+    const completed = getCompletedList();
+    const harfButtons = getAllHarfButtons();
+
+    let firstIncompleteIdx = harfButtons.findIndex(btn => {
+      const txt = (btn.textContent || "").trim();
+      return !completed.some(c => txt.includes(c));
+    });
+    if (firstIncompleteIdx === -1 && harfButtons.length > 0) firstIncompleteIdx = 0;
 
     harfButtons.forEach((btn, idx) => {
       const txt = (btn.textContent || "").trim();
-      const prevTxt = idx > 0 ? (harfButtons[idx - 1].textContent || "").trim() : "";
-      const isUnlocked = idx === 0 || completed.some(c => txt.includes(c)) || completed.some(c => prevTxt.includes(c));
-      if (isUnlocked) {
+      const isDone = completed.some(c => txt.includes(c));
+      const isCurrent = idx === firstIncompleteIdx;
+
+      if (isDone || isCurrent) {
         btn.disabled = false;
         btn.removeAttribute("disabled");
-        btn.classList.remove("locked", "disabled");
+        btn.removeAttribute("aria-disabled");
+        btn.classList.remove("locked", "disabled", "opacity-50", "cursor-not-allowed");
         btn.style.pointerEvents = "auto";
         btn.style.opacity = "1";
+        btn.style.filter = "none";
         btn.style.cursor = "pointer";
+        btn.style.position = btn.style.position || "relative";
+        btn.style.zIndex = "5";
+
+        if (isDone) {
+          btn.classList.add("kuran-harf-done");
+          btn.classList.remove("kuran-harf-current");
+        } else {
+          btn.classList.add("kuran-harf-current");
+          btn.classList.remove("kuran-harf-done");
+        }
       }
     });
 
-    // Durdur butonlarını gizle, diğer modal butonlarını açık tut
     document.querySelectorAll("button").forEach(btn => {
       const t = (btn.textContent || "").trim();
       if (/kaydı durdur/i.test(t)) {
@@ -105,20 +193,51 @@
     if (modal) {
       modal.style.display = "none";
       modal.classList.remove("active", "open", "show");
-      // Sadece bu modalın hemen üstündeki sabit (fixed) arka plan perdesi varsa onu kapat
       const parent = modal.parentElement;
       if (parent && parent !== document.body && getComputedStyle(parent).position === "fixed") {
         parent.style.display = "none";
         parent.classList.remove("active", "open", "show");
       }
     }
-    // Arkada kalan boş şeffaf perdeleri temizle ki alttaki harflere tıklanabilsin
-    document.querySelectorAll("[class*='overlay'], [class*='backdrop']").forEach(ov => {
-      if (getComputedStyle(ov).position === "fixed" && !ov.querySelector("main")) {
-        ov.style.display = "none";
-      }
-    });
+    clearStuckOverlays();
     unlockPastAndCurrentHarfler();
+  }
+
+  function forceOpenHarfModal(harfBtn) {
+    const rawText = (harfBtn.textContent || "").trim();
+    const arabicMatch = rawText.match(/[\u0600-\u06FF]+/);
+    const arabicChar = arabicMatch ? arabicMatch[0] : "ا";
+    const nameText = rawText.replace(arabicChar, "").replace("✓", "").trim() || (arabicChar + " harfi");
+
+    // Eğer sayfanın kendi gizli modalı varsa görünür yap ve içeriğini güncelle
+    const modals = Array.from(document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], [class*='dialog']"));
+    const targetModal = modals.find(m => m.innerText.includes("Telaffuzu Dinle") || m.innerText.includes("ELİFBA") || m.innerText.includes("Mikrofona"));
+
+    if (targetModal) {
+      const oldBox = targetModal.querySelector(".ai-live-status-box");
+      if (oldBox) oldBox.remove();
+
+      if (targetModal.parentElement && targetModal.parentElement !== document.body && getComputedStyle(targetModal.parentElement).position === "fixed") {
+        targetModal.parentElement.style.display = "flex";
+        targetModal.parentElement.style.pointerEvents = "auto";
+      }
+      targetModal.style.display = "block";
+      targetModal.style.visibility = "visible";
+      targetModal.style.opacity = "1";
+      targetModal.style.pointerEvents = "auto";
+      targetModal.classList.add("active", "open", "show");
+
+      // Modal içindeki büyük Arapça harf alanını ve başlığı güncelle
+      const arEls = Array.from(targetModal.querySelectorAll("*")).filter(el => el.children.length === 0 && /[\u0600-\u06FF]/.test(el.textContent));
+      if (arEls.length > 0) {
+        arEls.sort((a, b) => (parseFloat(getComputedStyle(b).fontSize) || 14) - (parseFloat(getComputedStyle(a).fontSize) || 14));
+        arEls[0].textContent = arabicChar;
+      }
+      const titleEl = Array.from(targetModal.querySelectorAll("h1, h2, h3, [class*='title'], [class*='name']")).find(el => /harfi/i.test(el.textContent));
+      if (titleEl && nameText) {
+        titleEl.textContent = nameText.includes("harfi") ? nameText : `${nameText} harfi`;
+      }
+    }
   }
 
   function getCardContainer(el) {
@@ -153,7 +272,7 @@
     const clean = (targetText || "").replace(/[\u064B-\u065F\u0670\s]/g, "");
     if (clean.length === 1 && HARF_DOSYA_MAP[clean]) {
       const file = HARF_DOSYA_MAP[clean];
-      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=7`);
+      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=8`);
       statusBox.textContent = `🔊 Harf telaffuzu çalınıyor: ${targetText}`;
       activeAudio.play().catch(() => {
         statusBox.textContent = "Ses oynatılamadı, mikrofona basıp doğrudan söyleyebilirsiniz.";
@@ -169,11 +288,7 @@
   }
 
   function openNextHarfAutomatically(currentContainer, currentHarf) {
-    const harfButtons = Array.from(document.querySelectorAll("button, [role='button'], .harf-card, [class*='letter'], [class*='harf']")).filter(el => {
-      const t = (el.textContent || "").trim();
-      return t.length > 0 && t.length <= 25 && /[\u0600-\u06FF]/.test(t) && !el.closest("[role='dialog'], .modal, [class*='modal']");
-    });
-
+    const harfButtons = getAllHarfButtons();
     let currentIndex = -1;
     if (lastClickedHarfBtn && harfButtons.includes(lastClickedHarfBtn)) {
       currentIndex = harfButtons.indexOf(lastClickedHarfBtn);
@@ -183,14 +298,12 @@
 
     const nextBtn = currentIndex >= 0 && currentIndex + 1 < harfButtons.length ? harfButtons[currentIndex + 1] : null;
     if (nextBtn) {
-      nextBtn.disabled = false;
-      nextBtn.removeAttribute("disabled");
-      nextBtn.style.pointerEvents = "auto";
-      nextBtn.style.opacity = "1";
+      unlockPastAndCurrentHarfler();
       lastClickedHarfBtn = nextBtn;
       const oldBox = currentContainer.querySelector(".ai-live-status-box");
       if (oldBox) oldBox.remove();
       nextBtn.click();
+      forceOpenHarfModal(nextBtn);
       setTimeout(() => {
         const newModal = document.querySelector("[role='dialog'], .modal, [class*='modal']");
         if (newModal) {
@@ -350,24 +463,21 @@ Sadece Türkçe ve kısa cevap ver.`;
   }
 
   document.addEventListener("click", function (e) {
-    const btn = e.target.closest("button, [role='button'], [class*='close'], .harf-card, [class*='letter'], [class*='harf'], span, a");
+    const btn = e.target.closest("button, [role='button'], [class*='close'], .harf-card, [class*='letter'], [class*='harf'], [data-letter], [data-harf], span, a");
     if (!btn) return;
     const label = (btn.textContent || "").trim();
 
-    // Ana ekrandaki bir harf kartına tıklandıysa kaydet ve modal görünürlüğünü sıfırla
-    if (!btn.closest("[role='dialog'], .modal, [class*='modal']") && label.length > 0 && label.length <= 25 && /[\u0600-\u06FF]/.test(label)) {
-      lastClickedHarfBtn = btn;
-      setTimeout(() => {
-        document.querySelectorAll("[role='dialog'], .modal, [class*='modal']").forEach(m => {
-          if (m.style.display === "none") m.style.display = "";
-        });
-      }, 30);
+    // Ana ekrandaki açık (tamamlanmış veya sıradaki) bir harf kartına tıklandıysa kartı zorla aç
+    if (!btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='dialog']") && label.length > 0 && label.length <= 28 && /[\u0600-\u06FF]/.test(label)) {
+      if (btn.classList.contains("kuran-harf-done") || btn.classList.contains("kuran-harf-current")) {
+        lastClickedHarfBtn = btn;
+        setTimeout(() => forceOpenHarfModal(btn), 40);
+      }
       return;
     }
 
     const container = getCardContainer(btn);
 
-    // 1. KAPATMA (X) BUTONU
     if (/^[x×✕✖]$/i.test(label) || (btn.id || "").toLowerCase().includes("close") || (btn.className || "").toLowerCase().includes("close") || (btn.getAttribute("aria-label") || "").toLowerCase().includes("kapat")) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -375,7 +485,6 @@ Sadece Türkçe ve kısa cevap ver.`;
       return;
     }
 
-    // 2. DİNLEME BUTONLARI
     if (/telaffuzu dinle|doğrusunu dinle|örneği dinle|sureyi dinle|ayeti dinle/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -385,7 +494,6 @@ Sadece Türkçe ve kısa cevap ver.`;
       return;
     }
 
-    // 3. MİKROFON BAŞLAT
     if (/mikrofona bas|sesli oku|mikrofonla uygula/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -395,7 +503,6 @@ Sadece Türkçe ve kısa cevap ver.`;
       return;
     }
 
-    // 4. KENDİ SESİNİ TEKRAR DİNLE
     if (/kendi sesimi dinle|tekrar dinle|geri dinle/i.test(label)) {
       e.preventDefault();
       e.stopImmediatePropagation();
@@ -412,5 +519,5 @@ Sadece Türkçe ve kısa cevap ver.`;
     }
   }, true);
 
-  setInterval(unlockPastAndCurrentHarfler, 1000);
+  setInterval(unlockPastAndCurrentHarfler, 800);
 })();
