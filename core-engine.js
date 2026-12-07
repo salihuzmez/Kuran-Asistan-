@@ -4,15 +4,35 @@
 
   const GEMINI_URL = "/.netlify/functions/gemini";
 
-  const HARF_DOSYA_MAP = {
-    "ا": "alif", "أ": "alif", "إ": "alif", "آ": "alif",
-    "ب": "baa", "ت": "taa", "ث": "thaa", "ج": "jeem",
-    "ح": "haa", "خ": "khaa", "د": "daal", "ذ": "dhaal",
-    "ر": "raa", "ز": "zaay", "س": "seen", "ش": "sheen",
-    "ص": "saad", "ض": "daad", "ط": "taa2", "ظ": "dhaa2",
-    "ع": "ayn", "غ": "ghayn", "ف": "faa", "ق": "qaaf",
-    "ك": "kaaf", "ل": "laam", "م": "meem", "ن": "noon",
-    "ه": "haa2", "ة": "haa2", "و": "waaw", "ي": "yaa", "ى": "yaa"
+  const HARF_BILGI = {
+    "ا": { dosya: "alif", ad: "Elif harfi", okunus: "a / e", aciklama: "Elif, üstündeki veya altındaki harekeye göre ince 'e' ya da kalın 'a' sesiyle okunur." },
+    "ب": { dosya: "baa", ad: "Be harfi", okunus: "b", aciklama: "Türkçedeki 'b' sesine benzer; iki dudağın birbirine hafifçe değdirilmesiyle çıkar." },
+    "ت": { dosya: "taa", ad: "Te harfi", okunus: "t", aciklama: "İnce bir sestir; dil ucunun üst ön dişlerin köküne dokundurulmasıyla çıkar." },
+    "ث": { dosya: "thaa", ad: "Se harfi", okunus: "s (peltek)", aciklama: "Peltek bir harftir; dil ucu üst ön dişlerin ucuna hafifçe değdirilerek okunur." },
+    "ج": { dosya: "jeem", ad: "Cim harfi", okunus: "c", aciklama: "Türkçedeki 'c' sesine benzer; dil ortasının üst damağa dokunmasıyla net çıkar." },
+    "ح": { dosya: "haa", ad: "Ha harfi", okunus: "h (boğazdan)", aciklama: "Boğazın ortasından hafif hırıltısız ve temiz bir nefes vererek çıkarılan ince sestir." },
+    "خ": { dosya: "khaa", ad: "Hı harfi", okunus: "h (kalın/hırıltılı)", aciklama: "Boğazın üst kısmından kalın ve hafif hırıltılı olarak çıkarılan harftir." },
+    "د": { dosya: "daal", ad: "Dal harfi", okunus: "d", aciklama: "Türkçedeki 'd' sesine benzer; ince bir sestir." },
+    "ذ": { dosya: "dhaal", ad: "Zel harfi", okunus: "z (peltek)", aciklama: "Peltek bir harftir; dil ucu üst ön dişlerin ucuna değdirilerek çıkarılır." },
+    "ر": { dosya: "raa", ad: "Ra harfi", okunus: "r", aciklama: "Harekesine göre kalın veya ince okunan 'r' sesidir." },
+    "ز": { dosya: "zaay", ad: "Ze harfi", okunus: "z", aciklama: "Türkçedeki keskin 'z' sesine benzer; ince bir harftir." },
+    "س": { dosya: "seen", ad: "Sin harfi", okunus: "s", aciklama: "Türkçedeki 's' sesine benzer; ince ve ıslıklı bir sestir." },
+    "ش": { dosya: "sheen", ad: "Şın harfi", okunus: "ş", aciklama: "Türkçedeki 'ş' sesine benzer; ince bir harftir." },
+    "ص": { dosya: "saad", ad: "Sad harfi", okunus: "s (kalın)", aciklama: "Dil kökünün yukarı kalkmasıyla kalın olarak çıkarılan 's' sesidir." },
+    "ض": { dosya: "daad", ad: "Dad harfi", okunus: "d (kalın)", aciklama: "Dilin yan kenarının üst azı dişlerine yaslanmasıyla çıkan kalın sestir." },
+    "ط": { dosya: "taa2", ad: "Tı harfi", okunus: "t (kalın)", aciklama: "Kalın olarak telaffuz edilen 't' sesidir." },
+    "ظ": { dosya: "dhaa2", ad: "Zı harfi", okunus: "z (kalın ve peltek)", aciklama: "Dil ucu üst dişlerin ucuna değdirilerek kalın çıkarılan peltek sestir." },
+    "ع": { dosya: "ayn", ad: "Ayn harfi", okunus: "a / e (boğazdan)", aciklama: "Boğazın ortası hafifçe sıkılarak derinden çıkarılan sestir." },
+    "غ": { dosya: "ghayn", ad: "Ğayn harfi", okunus: "ğ (kalın)", aciklama: "Boğazın üst kısmından kalın ve yumuşak 'ğ' şeklinde çıkarılır." },
+    "ف": { dosya: "faa", ad: "Fe harfi", okunus: "f", aciklama: "Üst dişlerin alt dudağın iç kısmına değmesiyle çıkar." },
+    "ق": { dosya: "qaaf", ad: "Kaf harfi", okunus: "k (kalın/boğazdan)", aciklama: "Dil kökünün küçük dile doğru kalkmasıyla kalın çıkarılan 'k' sesidir." },
+    "ك": { dosya: "kaaf", ad: "Kef harfi", okunus: "k (ince)", aciklama: "Türkçedeki ince 'k' sesine benzer." },
+    "ل": { dosya: "laam", ad: "Lam harfi", okunus: "l", aciklama: "Türkçedeki 'l' sesine benzer; ince bir harftir." },
+    "م": { dosya: "meem", ad: "Mim harfi", okunus: "m", aciklama: "Dudakların birleşmesiyle çıkarılan 'm' sesidir." },
+    "ن": { dosya: "noon", ad: "Nun harfi", okunus: "n", aciklama: "Dil ucunun üst diş etlerine değmesiyle çıkan 'n' sesidir." },
+    "ه": { dosya: "haa2", ad: "He harfi", okunus: "h (yumuşak)", aciklama: "Göğüsten yumuşak ve rahat bir nefesle çıkarılan ince 'h' sesidir." },
+    "و": { dosya: "waaw", ad: "Vav harfi", okunus: "v / u", aciklama: "Dudakların ileri doğru yuvarlanmasıyla çıkarılan sestir." },
+    "ي": { dosya: "yaa", ad: "Ye harfi", okunus: "y / i", aciklama: "Dil ortasının üst damağa yaklaşmasıyla çıkarılan ince sestir." }
   };
 
   let activeAudio = null;
@@ -77,29 +97,33 @@
   `;
   document.head.appendChild(style);
 
+  function normalizeHarf(txt) {
+    const clean = (txt || "").replace(/[\u064B-\u065F\u0670\s✓]/g, "");
+    const m = clean.match(/[\u0600-\u06FF]/);
+    if (!m) return "";
+    const ch = m[0];
+    if ("أإآ".includes(ch)) return "ا";
+    if (ch === "ة") return "ه";
+    if (ch === "ى") return "ي";
+    return ch;
+  }
+
   function getCompletedList() {
     try {
-      return JSON.parse(localStorage.getItem("kuran_completed_harfler") || "[]");
+      return JSON.parse(localStorage.getItem("kuran_completed_harfler") || "[]").map(normalizeHarf).filter(Boolean);
     } catch (e) {
       return [];
     }
   }
 
   function markHarfCompleted(harfText) {
-    const clean = (harfText || "").trim();
-    if (!clean) return;
+    const norm = normalizeHarf(harfText);
+    if (!norm) return;
     const list = getCompletedList();
-    if (!list.includes(clean)) {
-      list.push(clean);
+    if (!list.includes(norm)) {
+      list.push(norm);
       localStorage.setItem("kuran_completed_harfler", JSON.stringify(list));
     }
-  }
-
-  function isModalVisible() {
-    return Array.from(document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], [class*='dialog']")).some(m => {
-      const st = getComputedStyle(m);
-      return st.display !== "none" && st.visibility !== "hidden" && m.offsetHeight > 50;
-    });
   }
 
   function getAllHarfButtons() {
@@ -113,7 +137,11 @@
   function clearStuckOverlays() {
     document.body.style.pointerEvents = "auto";
     document.documentElement.style.pointerEvents = "auto";
-    if (!isModalVisible()) {
+    const visibleModals = Array.from(document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], [class*='dialog']")).filter(m => {
+      const st = getComputedStyle(m);
+      return st.display !== "none" && st.visibility !== "hidden" && m.offsetHeight > 50;
+    });
+    if (visibleModals.length === 0) {
       document.body.style.overflow = "";
       document.querySelectorAll("[class*='overlay'], [class*='backdrop'], .modal-backdrop").forEach(ov => {
         const st = getComputedStyle(ov);
@@ -131,14 +159,14 @@
     const harfButtons = getAllHarfButtons();
 
     let firstIncompleteIdx = harfButtons.findIndex(btn => {
-      const txt = (btn.textContent || "").trim();
-      return !completed.some(c => txt.includes(c));
+      const norm = normalizeHarf(btn.textContent);
+      return norm && !completed.includes(norm);
     });
     if (firstIncompleteIdx === -1 && harfButtons.length > 0) firstIncompleteIdx = 0;
 
     harfButtons.forEach((btn, idx) => {
-      const txt = (btn.textContent || "").trim();
-      const isDone = completed.some(c => txt.includes(c));
+      const norm = normalizeHarf(btn.textContent);
+      const isDone = completed.includes(norm);
       const isCurrent = idx === firstIncompleteIdx;
 
       if (isDone || isCurrent) {
@@ -150,8 +178,8 @@
         btn.style.opacity = "1";
         btn.style.filter = "none";
         btn.style.cursor = "pointer";
-        btn.style.position = btn.style.position || "relative";
-        btn.style.zIndex = "5";
+        btn.style.position = "relative";
+        btn.style.zIndex = "10";
 
         if (isDone) {
           btn.classList.add("kuran-harf-done");
@@ -203,40 +231,59 @@
     unlockPastAndCurrentHarfler();
   }
 
-  function forceOpenHarfModal(harfBtn) {
-    const rawText = (harfBtn.textContent || "").trim();
-    const arabicMatch = rawText.match(/[\u0600-\u06FF]+/);
-    const arabicChar = arabicMatch ? arabicMatch[0] : "ا";
-    const nameText = rawText.replace(arabicChar, "").replace("✓", "").trim() || (arabicChar + " harfi");
+  function openHarfCardDirectly(harfBtn) {
+    stopAllAudio();
+    const norm = normalizeHarf(harfBtn.textContent) || "ا";
+    const info = HARF_BILGI[norm] || { dosya: "alif", ad: norm + " harfi", okunus: "-", aciklama: "Harfi dinleyip mikrofona basarak tekrar edin." };
 
-    // Eğer sayfanın kendi gizli modalı varsa görünür yap ve içeriğini güncelle
+    // Sayfadaki mevcut modalı bul veya yoksa oluştur
     const modals = Array.from(document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], [class*='dialog']"));
-    const targetModal = modals.find(m => m.innerText.includes("Telaffuzu Dinle") || m.innerText.includes("ELİFBA") || m.innerText.includes("Mikrofona"));
+    let targetModal = modals.find(m => m.innerText.includes("Telaffuzu Dinle") || m.innerText.includes("ELİFBA") || m.innerText.includes("Mikrofona"));
 
     if (targetModal) {
       const oldBox = targetModal.querySelector(".ai-live-status-box");
       if (oldBox) oldBox.remove();
 
-      if (targetModal.parentElement && targetModal.parentElement !== document.body && getComputedStyle(targetModal.parentElement).position === "fixed") {
-        targetModal.parentElement.style.display = "flex";
-        targetModal.parentElement.style.pointerEvents = "auto";
+      // Üst kapsayıcı gizliyse görünür yap
+      let p = targetModal.parentElement;
+      while (p && p !== document.body) {
+        if (getComputedStyle(p).display === "none") {
+          p.style.display = "flex";
+          p.style.pointerEvents = "auto";
+        }
+        p = p.parentElement;
       }
+
       targetModal.style.display = "block";
       targetModal.style.visibility = "visible";
       targetModal.style.opacity = "1";
       targetModal.style.pointerEvents = "auto";
       targetModal.classList.add("active", "open", "show");
 
-      // Modal içindeki büyük Arapça harf alanını ve başlığı güncelle
+      // Büyük Arapça harfi güncelle
       const arEls = Array.from(targetModal.querySelectorAll("*")).filter(el => el.children.length === 0 && /[\u0600-\u06FF]/.test(el.textContent));
       if (arEls.length > 0) {
         arEls.sort((a, b) => (parseFloat(getComputedStyle(b).fontSize) || 14) - (parseFloat(getComputedStyle(a).fontSize) || 14));
-        arEls[0].textContent = arabicChar;
+        arEls[0].textContent = norm;
       }
-      const titleEl = Array.from(targetModal.querySelectorAll("h1, h2, h3, [class*='title'], [class*='name']")).find(el => /harfi/i.test(el.textContent));
-      if (titleEl && nameText) {
-        titleEl.textContent = nameText.includes("harfi") ? nameText : `${nameText} harfi`;
-      }
+
+      // Başlığı güncelle ("Be harfi" vb.)
+      const titleEl = Array.from(targetModal.querySelectorAll("h1, h2, h3, h4, [class*='title'], [class*='name']")).find(el => /harfi/i.test(el.textContent));
+      if (titleEl) titleEl.textContent = info.ad;
+
+      // Okunuş bilgisini güncelle
+      const okunusEl = Array.from(targetModal.querySelectorAll("*")).find(el => el.children.length === 0 && /okunuşu:/i.test(el.textContent));
+      if (okunusEl) okunusEl.textContent = "Okunuşu: " + info.okunus;
+
+      // Açıklama kutusunu güncelle
+      const descEl = Array.from(targetModal.querySelectorAll("*")).find(el => el.children.length === 0 && el.textContent.trim().length > 25 && !/telaffuz|mikrofona|dinleyebilir|kendi sesimi/i.test(el.textContent));
+      if (descEl) descEl.textContent = info.aciklama;
+
+      // Durum yazısını sıfırla
+      const hintEl = Array.from(targetModal.querySelectorAll("*")).find(el => el.children.length === 0 && /telaffuz hazır|dinliyorum|çalınıyor/i.test(el.textContent));
+      if (hintEl) hintEl.textContent = "Telaffuz hazır. Dinleyebilir veya hemen söyleyebilirsiniz.";
+
+      unlockPastAndCurrentHarfler();
     }
   }
 
@@ -269,11 +316,12 @@
 
   function playSingleExample(targetText, statusBox) {
     stopAllAudio();
+    const norm = normalizeHarf(targetText);
     const clean = (targetText || "").replace(/[\u064B-\u065F\u0670\s]/g, "");
-    if (clean.length === 1 && HARF_DOSYA_MAP[clean]) {
-      const file = HARF_DOSYA_MAP[clean];
-      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=8`);
-      statusBox.textContent = `🔊 Harf telaffuzu çalınıyor: ${targetText}`;
+    if (clean.length === 1 && HARF_BILGI[norm]) {
+      const file = HARF_BILGI[norm].dosya;
+      activeAudio = new Audio(`./audio/harfler/${file}.mp3?v=9`);
+      statusBox.textContent = `🔊 Harf telaffuzu çalınıyor: ${HARF_BILGI[norm].ad} (${norm})`;
       activeAudio.play().catch(() => {
         statusBox.textContent = "Ses oynatılamadı, mikrofona basıp doğrudan söyleyebilirsiniz.";
       });
@@ -289,21 +337,19 @@
 
   function openNextHarfAutomatically(currentContainer, currentHarf) {
     const harfButtons = getAllHarfButtons();
+    const normCurrent = normalizeHarf(currentHarf);
     let currentIndex = -1;
     if (lastClickedHarfBtn && harfButtons.includes(lastClickedHarfBtn)) {
       currentIndex = harfButtons.indexOf(lastClickedHarfBtn);
     } else {
-      currentIndex = harfButtons.findIndex(b => (b.textContent || "").includes(currentHarf));
+      currentIndex = harfButtons.findIndex(b => normalizeHarf(b.textContent) === normCurrent);
     }
 
     const nextBtn = currentIndex >= 0 && currentIndex + 1 < harfButtons.length ? harfButtons[currentIndex + 1] : null;
     if (nextBtn) {
       unlockPastAndCurrentHarfler();
       lastClickedHarfBtn = nextBtn;
-      const oldBox = currentContainer.querySelector(".ai-live-status-box");
-      if (oldBox) oldBox.remove();
-      nextBtn.click();
-      forceOpenHarfModal(nextBtn);
+      openHarfCardDirectly(nextBtn);
       setTimeout(() => {
         const newModal = document.querySelector("[role='dialog'], .modal, [class*='modal']");
         if (newModal) {
@@ -311,7 +357,7 @@
           void newModal.offsetWidth;
           newModal.classList.add("kuran-celebrate-anim");
         }
-      }, 100);
+      }, 60);
     }
   }
 
@@ -463,19 +509,18 @@ Sadece Türkçe ve kısa cevap ver.`;
   }
 
   document.addEventListener("click", function (e) {
-    const btn = e.target.closest("button, [role='button'], [class*='close'], .harf-card, [class*='letter'], [class*='harf'], [data-letter], [data-harf], span, a");
-    if (!btn) return;
-    const label = (btn.textContent || "").trim();
-
-    // Ana ekrandaki açık (tamamlanmış veya sıradaki) bir harf kartına tıklandıysa kartı zorla aç
-    if (!btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='dialog']") && label.length > 0 && label.length <= 28 && /[\u0600-\u06FF]/.test(label)) {
-      if (btn.classList.contains("kuran-harf-done") || btn.classList.contains("kuran-harf-current")) {
-        lastClickedHarfBtn = btn;
-        setTimeout(() => forceOpenHarfModal(btn), 40);
-      }
+    const harfCard = e.target.closest(".kuran-harf-done, .kuran-harf-current");
+    if (harfCard && !harfCard.closest("[role='dialog'], .modal, [class*='modal']")) {
+      e.preventDefault();
+      e.stopImmediatePropagation();
+      lastClickedHarfBtn = harfCard;
+      openHarfCardDirectly(harfCard);
       return;
     }
 
+    const btn = e.target.closest("button, [role='button'], [class*='close'], span, a");
+    if (!btn) return;
+    const label = (btn.textContent || "").trim();
     const container = getCardContainer(btn);
 
     if (/^[x×✕✖]$/i.test(label) || (btn.id || "").toLowerCase().includes("close") || (btn.className || "").toLowerCase().includes("close") || (btn.getAttribute("aria-label") || "").toLowerCase().includes("kapat")) {
@@ -519,5 +564,5 @@ Sadece Türkçe ve kısa cevap ver.`;
     }
   }, true);
 
-  setInterval(unlockPastAndCurrentHarfler, 800);
+  setInterval(unlockPastAndCurrentHarfler, 600);
 })();
