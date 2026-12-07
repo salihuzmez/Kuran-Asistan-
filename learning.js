@@ -483,7 +483,10 @@ function openLetter(letter) {
     record.dataset.phase = '';
     record.textContent = 'Mikrofona Bas ve Söyle';
   }
-  if (stop) stop.disabled = true;
+  if (stop) {
+    stop.disabled = true;
+    stop.hidden = false;
+  }
   if (replay) replay.disabled = true;
   letterListenRequired = true;
 }
@@ -530,7 +533,10 @@ document.querySelector('#letter-stop')?.addEventListener('click', async () => {
     if (stop) stop.disabled = true;
     return;
   }
-  if (stop) stop.disabled = true;
+  if (stop) {
+    stop.disabled = true;
+    stop.hidden = true;
+  }
   if (record) {
     record.disabled = true;
     record.textContent = 'Gemini Kontrol Ediliyor…';
@@ -595,48 +601,19 @@ document.querySelector('#letter-record')?.addEventListener('click', async (event
   const button = event.currentTarget;
   const status = document.querySelector('#letter-ai-status');
   if (button.dataset.phase === 'finish') {
-    const ready = await window.KuranAI.finishRecording(status);
-    if (!ready) return;
-    try {
-      const result = await window.KuranAI.analyzeWithGemini(
-        `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. approved true; accuracy ve pronunciation 0-100; yanlış telaffuzsa false yap.`,
-      );
-      const accuracy = Number(result.accuracy || 0);
-      const pronunciation = Number(result.pronunciation || 0);
-      const approved = result.approved === true && accuracy >= 80 && pronunciation >= 80;
-      if (!approved) {
-        status.textContent = `Henüz onaylanmadı: ${result.feedback || 'Harfi yineleyip tekrar deneyin.'}`;
-        button.dataset.phase = '';
-        button.textContent = 'Mikrofona Bas ve Söyle';
-        return;
-      }
-      if (!rewards.learnedLetters.includes(activeLetter.character)) {
-        rewards.learnedLetters.push(activeLetter.character);
-        rewards.points += LETTER_DISCOVERY_POINTS;
-        saveRewards();
-        createLetterCards();
-        renderRewards();
-        if (isKidsContext()) awardKidsExperience(`letter:${activeLetter.character}`, LETTER_EXPERIENCE_POINTS);
-      }
-      window.KuranAI.celebrate(`${activeLetter.name} harfi tamamlandı! +${LETTER_DISCOVERY_POINTS} puan.`);
-      status.textContent = 'Tebrikler, harfin telaffuzunu doğru tamamladın.';
-      button.dataset.phase = '';
-      button.textContent = 'Tekrar Söyle';
-    } catch (error) {
-      console.error(error);
-      status.textContent = 'Gemini doğrulaması yapılamadı. İnternet bağlantısını kontrol edin.';
-    }
+    document.querySelector('#letter-stop')?.click();
     return;
   }
-  if (!letterListenRequired) {
-    status.textContent = 'Önce harfin doğru telaffuzunu dinleyin.';
-    return;
-  }
+  if (!letterListenRequired) letterListenRequired = true;
   const started = await window.KuranAI?.startRecording?.(status);
   if (!started) return;
   document.querySelector('#letter-replay')?.removeAttribute('disabled');
   const stop = document.querySelector('#letter-stop');
-  if (stop) stop.disabled = false;
+  if (stop) {
+    stop.disabled = false;
+    stop.hidden = false;
+  }
+  status.textContent = 'Dinliyorum, harfi söyleyin…';
   button.dataset.phase = 'finish';
   button.textContent = 'Kaydı Durdur ve Kontrol Et';
 });

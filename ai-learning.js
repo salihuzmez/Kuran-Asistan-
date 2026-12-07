@@ -37,41 +37,116 @@ function playEveryAyah(surahNumber, ayahNumber, statusElement) {
   });
 }
 
+const LETTER_AUDIO_PROFILES = {
+  'ا': { base: 160, formants: [730, 1090], noise: 0.04, duration: 0.62 },
+  'ب': { base: 95, formants: [390, 1700], noise: 0.58, duration: 0.28 },
+  'ت': { base: 170, formants: [420, 2200], noise: 0.42, duration: 0.22 },
+  'ث': { base: 180, formants: [850, 2600], noise: 0.72, duration: 0.38 },
+  'ج': { base: 125, formants: [500, 1500], noise: 0.48, duration: 0.30 },
+  'ح': { base: 118, formants: [720, 2100], noise: 0.68, duration: 0.42 },
+  'خ': { base: 108, formants: [760, 1900], noise: 0.72, duration: 0.42 },
+  'د': { base: 150, formants: [520, 1700], noise: 0.38, duration: 0.24 },
+  'ذ': { base: 175, formants: [900, 2500], noise: 0.55, duration: 0.38 },
+  'ر': { base: 145, formants: [650, 1450], noise: 0.20, vibrato: 24, duration: 0.38 },
+  'ز': { base: 155, formants: [820, 2450], noise: 0.52, duration: 0.34 },
+  'س': { base: 185, formants: [760, 2850], noise: 0.70, duration: 0.38 },
+  'ش': { base: 195, formants: [1250, 3200], noise: 0.74, duration: 0.38 },
+  'ص': { base: 105, formants: [600, 1800], noise: 0.66, emphatic: true, duration: 0.44 },
+  'ض': { base: 100, formants: [620, 1750], noise: 0.62, emphatic: true, duration: 0.44 },
+  'ط': { base: 115, formants: [580, 2100], noise: 0.45, emphatic: true, duration: 0.30 },
+  'ظ': { base: 102, formants: [850, 2400], noise: 0.58, emphatic: true, duration: 0.42 },
+  'ع': { base: 112, formants: [580, 1300], noise: 0.22, guttural: true, duration: 0.44 },
+  'غ': { base: 105, formants: [600, 1600], noise: 0.62, guttural: true, duration: 0.44 },
+  'ف': { base: 155, formants: [980, 2800], noise: 0.68, duration: 0.34 },
+  'ق': { base: 88, formants: [530, 1450], noise: 0.66, emphatic: true, duration: 0.34 },
+  'ك': { base: 132, formants: [480, 1750], noise: 0.58, duration: 0.30 },
+  'ل': { base: 128, formants: [520, 1600], noise: 0.20, duration: 0.32 },
+  'م': { base: 118, formants: [320, 1100], noise: 0.12, nasal: true, duration: 0.40 },
+  'ن': { base: 150, formants: [430, 1450], noise: 0.18, nasal: true, duration: 0.38 },
+  'ه': { base: 145, formants: [700, 1900], noise: 0.50, duration: 0.34 },
+  'و': { base: 92, formants: [340, 1050], noise: 0.08, duration: 0.55 },
+  'ي': { base: 210, formants: [330, 2500], noise: 0.08, duration: 0.55 },
+};
+
+let letterAudioContext = null;
+
 function playLetterSound(character, statusElement) {
   stopTargetAudio();
-  const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(character)}`;
-  state.targetAudio = new Audio(url);
-  state.targetAudio.preload = 'auto';
-  let opened = false;
-  const releaseControls = () => {
-    opened = true;
-  };
-  const timeout = window.setTimeout(() => {
-    if (!opened) {
-      if (statusElement) statusElement.textContent = 'Ses dosyası bekleniyor; istediğiniz anda Mikrofonla Söyle butonunu kullanabilirsiniz.';
+  if (!window.AudioContext && !window.webkitAudioContext) {
+    if (statusElement) statusElement.textContent = 'Bu tarayıcı Web Audio harf sesini desteklemiyor.';
+    return;
+  }
+  try {
+    const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+    letterAudioContext ||= new AudioContextClass();
+    if (letterAudioContext.state === 'suspended') letterAudioContext.resume();
+    const profile = LETTER_AUDIO_PROFILES[character];
+    if (!profile) {
+      if (statusElement) statusElement.textContent = 'Bu harf için ses profili bulunamadı.';
+      return;
     }
-  }, 1000);
-  if (statusElement) statusElement.textContent = 'Gerçek harf MP3 sesi açılıyor…';
-  state.targetAudio.onplaying = () => {
-    window.clearTimeout(timeout);
-    releaseControls();
-    if (statusElement) statusElement.textContent = 'Harf telaffuzu çalınıyor.';
-  };
-  state.targetAudio.onended = () => {
-    window.clearTimeout(timeout);
-    releaseControls();
-    if (statusElement) statusElement.textContent = 'Telaffuzu dinledin. Şimdi mikrofonla söyle.';
-  };
-  state.targetAudio.onerror = () => {
-    window.clearTimeout(timeout);
-    releaseControls();
-    if (statusElement) statusElement.textContent = 'Harf sesi dosyası açılamadı. Mikrofon butonunu kullanabilirsiniz.';
-  };
-  state.targetAudio.play().catch(() => {
-    window.clearTimeout(timeout);
-    releaseControls();
-    if (statusElement) statusElement.textContent = 'Harf sesi başlatılamadı. Mikrofon butonu açık ve kullanılabilir.';
-  });
+
+    const now = letterAudioContext.currentTime;
+    const duration = profile.duration;
+    const master = letterAudioContext.createGain();
+    master.gain.setValueAtTime(0.0001, now);
+    master.gain.exponentialRampToValueAtTime(profile.emphatic ? 0.16 : 0.12, now + 0.025);
+    master.gain.setValueAtTime(profile.emphatic ? 0.16 : 0.12, now + duration * 0.72);
+    master.gain.exponentialRampToValueAtTime(0.0001, now + duration);
+    master.connect(letterAudioContext.destination);
+
+    const voice = letterAudioContext.createOscillator();
+    voice.type = profile.guttural ? 'triangle' : profile.nasal ? 'sine' : 'sawtooth';
+    voice.frequency.setValueAtTime(profile.base, now);
+    if (profile.vibrato) {
+      const lfo = letterAudioContext.createOscillator();
+      const lfoGain = letterAudioContext.createGain();
+      lfo.frequency.value = profile.vibrato;
+      lfoGain.gain.value = 8;
+      lfo.connect(lfoGain);
+      lfoGain.connect(voice.frequency);
+      lfo.start(now);
+      lfo.stop(now + duration);
+    }
+
+    const filter = letterAudioContext.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.value = profile.formants[0];
+    filter.Q.value = 2.2;
+    voice.connect(filter);
+    filter.connect(master);
+    voice.start(now);
+    voice.stop(now + duration);
+
+    if (profile.noise > 0.02) {
+      const frameCount = Math.ceil(letterAudioContext.sampleRate * duration);
+      const buffer = letterAudioContext.createBuffer(1, frameCount, letterAudioContext.sampleRate);
+      const data = buffer.getChannelData(0);
+      for (let index = 0; index < frameCount; index += 1) {
+        data[index] = (Math.random() * 2 - 1) * (1 - index / frameCount);
+      }
+      const source = letterAudioContext.createBufferSource();
+      source.buffer = buffer;
+      const noiseFilter = letterAudioContext.createBiquadFilter();
+      noiseFilter.type = 'bandpass';
+      noiseFilter.frequency.value = profile.formants[profile.emphatic ? 0 : 1];
+      noiseFilter.Q.value = 1.6;
+      const noiseGain = letterAudioContext.createGain();
+      noiseGain.gain.value = profile.noise;
+      source.connect(noiseFilter);
+      noiseFilter.connect(noiseGain);
+      noiseGain.connect(master);
+      source.start(now);
+    }
+
+    if (statusElement) statusElement.textContent = 'Harf telaffuzu Web Audio ile çalınıyor.';
+    window.setTimeout(() => {
+      if (statusElement) statusElement.textContent = 'Telaffuzu dinledin. Şimdi mikrofonla söyle.';
+    }, duration * 1000);
+  } catch (error) {
+    console.warn('Harf sesi üretilemedi.', error);
+    if (statusElement) statusElement.textContent = 'Harf sesi açılamadı. Mikrofonla söyleyebilirsiniz.';
+  }
 }
 
 function stopRecorder() {
