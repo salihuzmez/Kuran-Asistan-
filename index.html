@@ -63,17 +63,6 @@
         </div>
       </section>
 
-      <section class="level-test-section" aria-labelledby="level-test-heading">
-        <div>
-          <p class="eyebrow">YAPAY ZEKA SEVİYE TESPİTİ</p>
-          <h2 id="level-test-heading">Kur’an okumayı biliyor musunuz?</h2>
-          <p>Harekeli bir ayeti okutun; okuma hızı, kelime doğruluğu ve telaffuzunuz analiz edilsin.</p>
-        </div>
-        <button class="button button-primary" id="start-level-test" type="button">Seviyemi Belirle</button>
-        <p class="level-test-status" id="level-test-status" role="status" aria-live="polite"></p>
-        <div class="level-test-result" id="level-test-result" hidden></div>
-      </section>
-
       <section class="audience-section" aria-labelledby="audience-heading">
         <div class="audience-heading">
           <div>
@@ -272,11 +261,12 @@
       <h2 id="dialog-title">Arapça harfleri tanıyalım</h2>
       <p id="dialog-description">Elif, be ve te harfleriyle tanış. Harflerin şekillerini incele ve seslerini dinleyerek tekrar et.</p>
       <div class="dialog-tip"><span aria-hidden="true">✦</span> Acele etme; kendi hızında öğrenmen yeterli.</div>
-      <button class="button button-primary dialog-complete" id="complete-lesson" type="button">Dersi tamamladım <span aria-hidden="true">✓</span></button>
+
     </dialog>
     <div class="toast" id="toast" role="status" aria-live="polite"></div>
 
     <script src="./ai-learning.js" defer></script>
+    <script src="./onboarding.js" defer></script>
     <script src="./learning.js" defer></script>
     <script src="./app.js" defer></script>
   </body>

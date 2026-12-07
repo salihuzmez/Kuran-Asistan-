@@ -106,19 +106,6 @@ document.querySelector('#lesson-dialog').addEventListener('click', (event) => {
   if (event.target === event.currentTarget) event.currentTarget.close();
 });
 
-document.querySelector('#complete-lesson').addEventListener('click', () => {
-  progress.completedLessons += 1;
-  progress.minutesLearned += 10;
-  progress.lessonPercent = Math.min(100, progress.lessonPercent + 25);
-  const today = new Date();
-  const dateKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, '0')}-${String(today.getDate()).padStart(2, '0')}`;
-  if (!progress.completedDays.includes(dateKey)) progress.completedDays.push(dateKey);
-  saveProgress();
-  renderProgress();
-  document.querySelector('#lesson-dialog').close();
-  showToast('Maşallah! Dersini tamamladın. 🌿');
-});
-
 document.querySelector('#audio-button').addEventListener('click', () => {
   if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
     showToast('Bu tarayıcı sesli okumayı desteklemiyor.');
@@ -164,48 +151,6 @@ window.addEventListener('pagehide', () => {
   window.KuranAI?.stopRecorder?.();
   window.KuranAI?.stopTargetAudio?.();
 });
-
-const levelTestButton = document.querySelector('#start-level-test');
-if (levelTestButton) {
-  levelTestButton.addEventListener('click', async () => {
-    const status = document.querySelector('#level-test-status');
-    const resultPanel = document.querySelector('#level-test-result');
-
-    if (levelTestButton.dataset.phase === 'finish') {
-      const ready = await window.KuranAI.finishRecording(status);
-      if (!ready) return;
-      status.textContent = 'Okuman Gemini tarafından analiz ediyor…';
-      try {
-        const result = await window.KuranAI.analyzeWithGemini(
-          'Harekeli test ayetini değerlendir: "إِذَا جَاءَ نَصْرُ اللَّهِ وَالْفَتْحُ وَرَأَيْتَ النَّاسَ يَدْخُلُونَ فِي دِينِ اللَّهِ أَفْوَاجًا". Kelime doğruluğunu, okuma hızını, mahreç/telaffuzu ve genel Kur\u0027an okuma seviyesini tespit et. recommendedModule alanını Tecvid Uygulamaları, Hızlı Okuma ve Mahreç veya Sure Ezberleri seçeneklerinden seç. approved alanını metin analizinin geçerli olmasıyla true yap; feedback alanına kısa Türkçe açıklama yaz.',
-        );
-        const recommended = typeof result.recommendedModule === 'string' ? result.recommendedModule : 'Tecvid Uygulamaları';
-        resultPanel.hidden = false;
-        resultPanel.textContent = `Önerilen başlangıç: ${recommended}. ${result.feedback || ''}`;
-        status.textContent = 'Seviye analiziniz hazır.';
-        levelTestButton.dataset.phase = '';
-        levelTestButton.textContent = 'Testi Tekrarla';
-
-        const destination = recommended.includes('Sure')
-          ? './sureler.html'
-          : recommended.includes('Hızlı')
-            ? './yetiskinler.html#reading-practice'
-            : './yetiskinler.html#tecvid-title';
-        window.setTimeout(() => window.location.assign(destination), 1800);
-      } catch (error) {
-        console.error(error);
-        status.textContent = 'Seviye testi Gemini köprüsünde değerlendirilemedi.';
-      }
-      return;
-    }
-
-    status.textContent = 'Test metni: İdâ câe nasrullahi vel-feth... ayeti açıkça okutun.';
-    const started = await window.KuranAI?.startRecording?.(status);
-    if (!started) return;
-    levelTestButton.dataset.phase = 'finish';
-    levelTestButton.textContent = 'Kaydı Durdur ve Seviyemi Analiz Et';
-  });
-}
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

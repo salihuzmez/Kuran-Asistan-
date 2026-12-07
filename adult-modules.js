@@ -149,6 +149,7 @@ function renderTracking() {
     const complete = tracking.memorizedSurahs.includes(surah.id);
     const button = createElement('button', `memorized-surah-button${complete ? ' is-complete' : ''}`);
     button.type = 'button';
+    button.disabled = true;
     button.dataset.surahId = surah.id;
     button.setAttribute('aria-pressed', String(complete));
     button.append(
@@ -185,10 +186,16 @@ function updateTracking(action) {
 
 function renderTajwidCards() {
   const grid = document.querySelector('#tecvid-grid');
+  let profile = null;
+  try { profile = JSON.parse(localStorage.getItem('kuran-asistan-profile-v1') || 'null'); } catch (error) {}
+  const tecvidLocked = !profile || !['Tecvid Uygulamaları', 'Sure Ezberleri'].includes(profile.unlockedStage);
+
   tajwidRules.forEach((rule) => {
     const button = createElement('button', 'tecvid-card');
     button.type = 'button';
     button.dataset.ruleId = rule.id;
+    button.disabled = tecvidLocked;
+    button.classList.toggle('is-locked', tecvidLocked);
     button.setAttribute('aria-pressed', 'false');
     button.append(
       createElement('span', 'tecvid-card-tag', rule.tag),
@@ -218,12 +225,8 @@ document.querySelector('#juz-grid').addEventListener('click', (event) => {
 document.querySelector('#memorized-surah-list').addEventListener('click', (event) => {
   const button = event.target instanceof Element ? event.target.closest('[data-surah-id]') : null;
   if (!button) return;
-  const surahId = button.dataset.surahId;
-  const surah = memorizationSurahs.find((item) => item.id === surahId);
-  tracking.memorizedSurahs = tracking.memorizedSurahs.includes(surahId)
-    ? tracking.memorizedSurahs.filter((item) => item !== surahId)
-    : [...tracking.memorizedSurahs, surahId];
-  updateTracking(`${surah.name} ezber çizelgen güncellendi.`);
+  updateSaveStatus(false);
+  document.querySelector('#hatim-save-status').textContent = 'Sure ezberi yalnızca Gemini sesli doğrulamasıyla işaretlenir.';
 });
 
 document.querySelector('#tecvid-grid').addEventListener('click', (event) => {
@@ -259,7 +262,7 @@ function renderTajwidWorkspace(rule) {
     const controls = createElement('div', 'tecvid-example-controls');
     const listen = createElement('button', 'button button-soft', 'Örneği Dinle');
     listen.type = 'button';
-    listen.addEventListener('click', () => window.KuranAI?.playEveryAyah?.(audio.surah, audio.ayah, status));
+    listen.addEventListener('click', () => window.KuranAI?.speakExactText?.(example, status));
     const mic = createElement('button', 'button button-primary', 'Mikrofonla Uygula');
     mic.type = 'button';
     mic.addEventListener('click', () => startTajwidRecording(rule, example, mic, status));
@@ -280,7 +283,9 @@ async function startTajwidRecording(rule, example, button, status) {
       const result = await window.KuranAI.analyzeWithGemini(
         `Bu Kur'an tecvid örneğini değerlendir: hedef kural ${rule.title}, hedef örnek "${example}". Kelime doğruluğunu, telaffuzu ve kural uygulamasını kontrol et. Uygulama başarılıysa approved true yap.`,
       );
-      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      const accuracy = Number(result.accuracy || 0);
+      const pronunciation = Number(result.pronunciation || 0);
+      const approved = result.approved === true && accuracy >= 80 && pronunciation >= 80;
       if (!approved) {
         status.textContent = `Tekrar deneyin: ${result.feedback || 'Örnek kuralına odaklanarak yavaşça okuyun.'}`;
         button.dataset.phase = '';

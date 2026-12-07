@@ -131,6 +131,17 @@ function renderSurah() {
     makePracticeButton('button button-primary', 'Ezberi Sesli Oku', 'memorize-surah', getSurahNumber(), 1),
     makePracticeButton('button button-soft', 'Kaydı Durdur', 'stop-self'),
   );
+
+  let profile = null;
+  try { profile = JSON.parse(localStorage.getItem('kuran-asistan-profile-v1') || 'null'); } catch (error) {}
+  if (profile && profile.unlockedStage !== 'Sure Ezberleri') {
+    aiControls.querySelectorAll('[data-ai-action]').forEach((button) => {
+      if (button.dataset.aiAction === 'memorize-surah') button.disabled = true;
+    });
+    surahText.querySelectorAll('[data-ai-action="memorize-ayah"]').forEach((button) => {
+      button.disabled = true;
+    });
+  }
 }
 
 function clearPlaybackHighlights() {
@@ -257,6 +268,12 @@ navigation.addEventListener('click', (event) => {
   if (!button) return;
   const surah = surahs.find((item) => item.id === button.dataset.surahId);
   if (!surah) return;
+  let profile = null;
+  try { profile = JSON.parse(localStorage.getItem('kuran-asistan-profile-v1') || 'null'); } catch (error) {}
+  if (profile && profile.unlockedStage !== 'Sure Ezberleri') {
+    playerStatus.textContent = 'Sure ezber aşaması kilitli. Zorunlu seviye testi veya Elifba/Tecvid aşamalarını tamamlayın.';
+    return;
+  }
   stopPlayback(false);
   selectedSurah = surah;
   renderSurah();
@@ -310,11 +327,15 @@ async function handleSurahAiAction(event) {
     try {
       const targetText = button.dataset.verifyText;
       const result = await window.KuranAI.analyzeWithGemini(
-        `Şu Kur'an metnini ezber okuması olarak değerlendir: "${targetText}". Metindeki kelime doğruluğunu, artı fazladan kelimeleri ve telaffuzu kontrol et. Hedefe %80 veya üzeri kelime doğruluğu ve telaffuz varsa approved true yap.`,
+        `Şu Kur'an metnini ezber okuması olarak değerlendir: "${targetText}". Kelime doğruluğu ve telaffuz puanlarını 0-100 ver. Hesaplanan doğruluk, kelime doğruluğu ve telaffuz puanlarının tamamı en az 85 değilse approved false ve hatalı kelimeleri feedback içinde göster. En az 85 üzerinde yalnızca approved true yap.`,
       );
-      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      const accuracy = Number(result.accuracy || 0);
+      const pronunciation = Number(result.pronunciation || 0);
+      const approved = result.approved === true && accuracy >= 85 && pronunciation >= 85;
       if (!approved) {
-        playerStatus.textContent = `Ezber onaylanmadı: ${result.feedback || 'Metni tekrar inceleyip yeniden okuyun.'}`;
+        playerStatus.textContent = `Ezber onaylanmadı (gereken eşik %85): ${result.feedback || 'Hatalı kelimeleri tekrar çalışıp yeniden okuyun.'}`;
+        button.dataset.aiAction = button.dataset.verifyMode || 'memorize-surah';
+        button.textContent = 'Ezberi Tekrar Sesli Oku';
         return;
       }
 

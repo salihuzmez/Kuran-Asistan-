@@ -429,7 +429,7 @@ function createLetterCards() {
   arabicLetters.forEach((letter, index) => {
     const complete = rewards.learnedLetters.includes(letter.character);
     const firstIncompleteIndex = arabicLetters.findIndex((item) => !rewards.learnedLetters.includes(item.character));
-    const locked = index > firstIncompleteIndex && firstIncompleteIndex !== -1;
+    const locked = firstIncompleteIndex !== -1 && index > firstIncompleteIndex;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'letter-card';
@@ -531,7 +531,9 @@ document.querySelector('#letter-record')?.addEventListener('click', async (event
       const result = await window.KuranAI.analyzeWithGemini(
         `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. approved true; accuracy ve pronunciation 0-100; yanlış telaffuzsa false yap.`,
       );
-      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      const accuracy = Number(result.accuracy || 0);
+      const pronunciation = Number(result.pronunciation || 0);
+      const approved = result.approved === true && accuracy >= 80 && pronunciation >= 80;
       if (!approved) {
         status.textContent = `Henüz onaylanmadı: ${result.feedback || 'Harfi yineleyip tekrar deneyin.'}`;
         button.dataset.phase = '';

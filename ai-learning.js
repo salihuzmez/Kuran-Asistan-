@@ -146,6 +146,21 @@ function replayRecording(statusElement) {
   });
 }
 
+function speakExactText(text, statusElement) {
+  stopTargetAudio();
+  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+    if (statusElement) statusElement.textContent = 'Bu tarayıcı sesli telaffuzu desteklemiyor.';
+    return;
+  }
+  const utterance = new SpeechSynthesisUtterance(text);
+  utterance.lang = 'ar-SA';
+  utterance.rate = 0.55;
+  utterance.onend = () => {
+    if (statusElement) statusElement.textContent = 'Yalnızca ekrandaki örnek tamamlandı.';
+  };
+  window.speechSynthesis.speak(utterance);
+}
+
 function blobToBase64(blob) {
   return new Promise((resolve, reject) => {
     const reader = new FileReader();
@@ -233,6 +248,7 @@ window.KuranAI = {
   replayRecording,
   stopTargetAudio,
   stopRecorder,
+  speakExactText,
   analyzeWithGemini,
   awardGeneralPoints,
   celebrate,
