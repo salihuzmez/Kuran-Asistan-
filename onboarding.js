@@ -33,6 +33,14 @@ function redirectForProfile(profile) {
 }
 
 function createOnboarding() {
+  document.querySelectorAll('.onboarding-overlay').forEach((oldOverlay) => oldOverlay.remove());
+  document.querySelectorAll('[data-old-onboarding-overlay], .backdrop, .overlay-backdrop').forEach((oldOverlay) => oldOverlay.remove());
+  document.querySelectorAll('dialog[open]').forEach((dialog) => {
+    if (typeof dialog.close === 'function') dialog.close();
+    else dialog.removeAttribute('open');
+  });
+  document.body.classList.remove('onboarding-active');
+
   if (readProfile()) return;
 
   const overlay = document.createElement('div');
@@ -98,6 +106,7 @@ function createOnboarding() {
         };
         saveProfile(profile);
         document.body.classList.remove('onboarding-active');
+        overlay.remove();
         redirectForProfile(profile);
         return;
       }
@@ -161,6 +170,7 @@ function createOnboarding() {
           saveProfile(profile);
           status.textContent = `Seviyen belirlendi: ${recommended}`;
           document.body.classList.remove('onboarding-active');
+          overlay.remove();
           window.setTimeout(() => redirectForProfile(profile), 900);
         } catch (error) {
           console.error(error);

@@ -41,25 +41,36 @@ function playLetterSound(character, statusElement) {
   stopTargetAudio();
   const url = `https://translate.google.com/translate_tts?ie=UTF-8&tl=ar&client=tw-ob&q=${encodeURIComponent(character)}`;
   state.targetAudio = new Audio(url);
-  if (statusElement) statusElement.textContent = 'Harf telaffuzu dinletiliyor…';
+  state.targetAudio.preload = 'auto';
+  let opened = false;
+  const releaseControls = () => {
+    opened = true;
+  };
+  const timeout = window.setTimeout(() => {
+    if (!opened) {
+      if (statusElement) statusElement.textContent = 'Ses dosyası bekleniyor; istediğiniz anda Mikrofonla Söyle butonunu kullanabilirsiniz.';
+    }
+  }, 1000);
+  if (statusElement) statusElement.textContent = 'Gerçek harf MP3 sesi açılıyor…';
+  state.targetAudio.onplaying = () => {
+    window.clearTimeout(timeout);
+    releaseControls();
+    if (statusElement) statusElement.textContent = 'Harf telaffuzu çalınıyor.';
+  };
   state.targetAudio.onended = () => {
+    window.clearTimeout(timeout);
+    releaseControls();
     if (statusElement) statusElement.textContent = 'Telaffuzu dinledin. Şimdi mikrofonla söyle.';
   };
   state.targetAudio.onerror = () => {
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(character);
-      utterance.lang = 'ar-SA';
-      utterance.rate = 0.55;
-      window.speechSynthesis.speak(utterance);
-    }
+    window.clearTimeout(timeout);
+    releaseControls();
+    if (statusElement) statusElement.textContent = 'Harf sesi dosyası açılamadı. Mikrofon butonunu kullanabilirsiniz.';
   };
   state.targetAudio.play().catch(() => {
-    if ('speechSynthesis' in window) {
-      const utterance = new SpeechSynthesisUtterance(character);
-      utterance.lang = 'ar-SA';
-      utterance.rate = 0.55;
-      window.speechSynthesis.speak(utterance);
-    }
+    window.clearTimeout(timeout);
+    releaseControls();
+    if (statusElement) statusElement.textContent = 'Harf sesi başlatılamadı. Mikrofon butonu açık ve kullanılabilir.';
   });
 }
 
