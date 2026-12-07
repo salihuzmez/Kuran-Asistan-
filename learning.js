@@ -488,6 +488,7 @@ function openLetter(letter) {
     stop.hidden = false;
   }
   if (replay) replay.disabled = true;
+  letterListenRequired = true;
   if (replay) replay.disabled = true;
   letterListenRequired = true;
 }
@@ -495,6 +496,16 @@ function openLetter(letter) {
 function closeLetterDialog() {
   window.KuranAI?.stopRecorder?.();
   window.KuranAI?.stopTargetAudio?.();
+  const record = document.querySelector('#letter-record');
+  const stop = document.querySelector('#letter-stop');
+  const replay = document.querySelector('#letter-replay');
+  if (record) {
+    record.disabled = false;
+    record.dataset.phase = '';
+    record.textContent = 'Mikrofona Bas ve Söyle';
+  }
+  if (stop) stop.disabled = true;
+  if (replay) replay.disabled = true;
   const dialog = document.querySelector('#letter-dialog');
   if (typeof dialog.close === 'function') dialog.close();
   else dialog.removeAttribute('open');
@@ -516,10 +527,12 @@ document.querySelector('#letter-grid')?.addEventListener('click', (event) => {
   if (letter) openLetter(letter);
 });
 
-document.querySelector('[data-close-letter]')?.addEventListener('click', (event) => {
-  event.preventDefault();
-  event.stopPropagation();
-  closeLetterDialog();
+document.querySelectorAll('[data-close-letter]').forEach((button) => {
+  button.onclick = (event) => {
+    event.preventDefault();
+    event.stopPropagation();
+    closeLetterDialog();
+  };
 });
 
 document.querySelector('#letter-dialog')?.addEventListener('cancel', (event) => {
@@ -527,14 +540,19 @@ document.querySelector('#letter-dialog')?.addEventListener('cancel', (event) => 
   closeLetterDialog();
 });
 
-document.querySelector('#letter-listen')?.addEventListener('click', () => {
-  if (!activeLetter) return;
-  const status = document.querySelector('#letter-ai-status');
-  window.KuranAI?.playLetterSound?.(activeLetter.character, status);
-  letterListenRequired = true;
-});
+const letterListenButton = document.querySelector('#letter-listen');
+if (letterListenButton) {
+  letterListenButton.disabled = false;
+  letterListenButton.onclick = () => {
+    if (!activeLetter) return;
+    const status = document.querySelector('#letter-ai-status');
+    window.KuranAI?.playLetterSound?.(activeLetter.character, status);
+    letterListenRequired = true;
+  };
+}
 
-document.querySelector('#letter-stop')?.addEventListener('click', async () => {
+const letterStopButton = document.querySelector('#letter-stop');
+if (letterStopButton) letterStopButton.onclick = async () => {
   const status = document.querySelector('#letter-ai-status');
   const record = document.querySelector('#letter-record');
   const stop = document.querySelector('#letter-stop');
@@ -558,8 +576,11 @@ document.querySelector('#letter-stop')?.addEventListener('click', async () => {
       record.dataset.phase = '';
       record.textContent = 'Mikrofona Bas ve Söyle';
     }
+    if (stop) stop.disabled = true;
     return;
   }
+  const replay = document.querySelector('#letter-replay');
+  if (replay) replay.disabled = false;
   try {
     const result = await window.KuranAI.analyzeWithGemini(
       `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. approved true; accuracy ve pronunciation 0-100; yanlış telaffuzsa false yap.`,
@@ -600,13 +621,18 @@ document.querySelector('#letter-stop')?.addEventListener('click', async () => {
       record.textContent = 'Mikrofona Bas ve Söyle';
     }
   }
-});
+};
 
-document.querySelector('#letter-replay')?.addEventListener('click', () => {
-  window.KuranAI?.replayRecording?.(document.querySelector('#letter-ai-status'));
-});
+const letterReplayButton = document.querySelector('#letter-replay');
+if (letterReplayButton) {
+  letterReplayButton.onclick = () => {
+    window.KuranAI?.replayRecording?.(document.querySelector('#letter-ai-status'));
+  };
+}
 
-document.querySelector('#letter-record')?.addEventListener('click', async (event) => {
+const letterRecordButton = document.querySelector('#letter-record');
+if (letterRecordButton) letterRecordButton.disabled = false;
+if (letterRecordButton) letterRecordButton.onclick = async (event) => {
   if (!activeLetter) return;
   const button = event.currentTarget;
   const status = document.querySelector('#letter-ai-status');
@@ -623,11 +649,13 @@ document.querySelector('#letter-record')?.addEventListener('click', async (event
     stop.disabled = false;
     stop.hidden = false;
   }
+  const replay = document.querySelector('#letter-replay');
+  if (replay) replay.disabled = true;
   button.disabled = false;
   status.textContent = 'Dinliyorum, harfi söyleyin…';
   button.dataset.phase = 'finish';
   button.textContent = 'Kaydı Durdur ve Kontrol Et';
-});
+};
 document.querySelector('#letter-dialog')?.addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeLetterDialog();
 });
