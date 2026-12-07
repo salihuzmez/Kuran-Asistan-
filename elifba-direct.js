@@ -1,4 +1,5 @@
 (function () {
+  console.log("ELIFBA_DIRECT_V3_YUKLENDI");
   const HARFLER = [
     { ch: "ا", dosya: "alif", ad: "Elif", okunus: "a / e", aciklama: "Üstündeki veya altındaki harekeye göre ince 'e' ya da kalın 'a' sesiyle okunur." },
     { ch: "ب", dosya: "baa", ad: "Be", okunus: "b", aciklama: "İki dudağın birbirine hafifçe değdirilmesiyle çıkar." },
@@ -44,7 +45,7 @@
     if (!m) {
       m = document.createElement("div");
       m.id = "direct-harf-modal";
-      m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.72);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
+      m.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.75);z-index:2147483647;display:flex;align-items:center;justify-content:center;padding:16px;";
       document.body.appendChild(m);
     }
     m.style.display = "flex";
@@ -144,14 +145,13 @@
   };
 
   function buildGrid() {
-    // Sayfadaki Elif (ا) harfini tutan en küçük kutuyu bul ve onun ebeveynini (ızgara konteynerini) al
-    const elIfLeaf = Array.from(document.querySelectorAll("*")).find(el =>
-      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "ا"
+    // Elif metnini içeren en küçük kutuyu bul ("Elif" yazısı üzerinden)
+    const elifLabel = Array.from(document.querySelectorAll("*")).find(el =>
+      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "Elif"
     );
-    const gridContainer = elIfLeaf ? (elIfLeaf.parentElement?.parentElement || elIfLeaf.parentElement) : null;
-    if (!gridContainer || gridContainer.dataset.kuranReady === "1") return;
+    const gridContainer = elifLabel ? (elifLabel.parentElement?.parentElement || elifLabel.parentElement) : null;
+    if (!gridContainer) return;
 
-    gridContainer.dataset.kuranReady = "1";
     const done = getDone();
     let curIdx = HARFLER.findIndex(h => !done.includes(h.ch));
     if (curIdx === -1) curIdx = 0;
@@ -161,7 +161,7 @@
     gridContainer.style.gridTemplateColumns = "repeat(auto-fill, minmax(105px, 1fr))";
     gridContainer.style.gap = "12px";
     gridContainer.style.position = "relative";
-    gridContainer.style.zIndex = "9999";
+    gridContainer.style.zIndex = "99999";
 
     HARFLER.forEach((h, idx) => {
       const isDone = done.includes(h.ch);
@@ -198,14 +198,15 @@
       };
       gridContainer.appendChild(card);
     });
-    console.log("IZGARA BAGLANDI!");
+    console.log("IZGARA_TAMAM");
   }
 
   setInterval(() => {
-    const elIfLeaf = Array.from(document.querySelectorAll("*")).find(el =>
-      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "ا"
+    const elifLabel = Array.from(document.querySelectorAll("*")).find(el =>
+      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "Elif"
     );
-    const parent = elIfLeaf ? (elIfLeaf.parentElement?.parentElement || elIfLeaf.parentElement) : null;
-    if (parent && parent.dataset.kuranReady !== "1") buildGrid();
-  }, 500);
+    if (elifLabel && elifLabel.tagName !== "DIV" || (elifLabel && !elifLabel.closest("button"))) {
+      buildGrid();
+    }
+  }, 600);
 })();
