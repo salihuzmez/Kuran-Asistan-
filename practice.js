@@ -1,0 +1,338 @@
+const practice = document.querySelector('#reading-practice');
+
+if (practice) {
+  const letterNames = {
+    'ا': ['ألف'],
+    'ب': ['باء'],
+    'ت': ['تاء'],
+    'ث': ['ثاء'],
+    'ج': ['جيم'],
+    'ح': ['حاء'],
+    'خ': ['خاء'],
+    'د': ['دال'],
+    'ذ': ['ذال'],
+    'ر': ['راء'],
+    'ز': ['زاي'],
+    'س': ['سين'],
+    'ش': ['شين'],
+    'ص': ['صاد'],
+    'ض': ['ضاد'],
+    'ط': ['طاء'],
+    'ظ': ['ظاء'],
+    'ع': ['عين'],
+    'غ': ['غين'],
+    'ف': ['فاء'],
+    'ق': ['قاف'],
+    'ك': ['كاف'],
+    'ل': ['لام'],
+    'م': ['ميم'],
+    'ن': ['نون'],
+    'ه': ['هاء'],
+    'و': ['واو'],
+    'ي': ['ياء'],
+  };
+  const verse = {
+    value: 'ayah',
+    name: 'Müzzemmil Suresi, 4. ayet',
+    text: 'وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا',
+  };
+  const select = document.querySelector('#practice-target-select');
+  const optionGroup = document.querySelector('#letter-target-options');
+  const targetText = document.querySelector('#practice-target-text');
+  const recognizedText = document.querySelector('#recognized-text');
+  const speechStatus = document.querySelector('#speech-status');
+  const startButton = document.querySelector('#start-recording');
+  const stopButton = document.querySelector('#stop-recording');
+  const repeatButton = document.querySelector('#repeat-transcript');
+  const manualTranscript = document.querySelector('#manual-transcript');
+  const tipsList = document.querySelector('#assessment-tips');
+  const recognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
+  let currentTranscript = '';
+  let recognition;
+
+  const targets = new Map([[verse.value, verse]]);
+  (window.KuranAsistani?.letters || []).forEach((letter) => {
+    const target = {
+      value: `letter:${letter.character}`,
+      name: `${letter.name} harfi`,
+      text: letter.character,
+      variants: letterNames[letter.character] || [],
+    };
+    targets.set(target.value, target);
+    const option = document.createElement('option');
+    option.value = target.value;
+    option.textContent = `${letter.name} (${letter.character})`;
+    optionGroup.append(option);
+  });
+
+  function normalizeArabic(text) {
+    return text
+      .normalize('NFKC')
+      .replace(/[\u064B-\u065F\u0670\u06D6-\u06ED]/g, '')
+      .replace(/\u0640/g, '')
+      .replace(/[أإآٱ]/g, 'ا')
+      .replace(/ى/g, 'ي')
+      .replace(/ة/g, 'ه')
+      .replace(/ؤ/g, 'و')
+      .replace(/ئ/g, 'ي')
+      .replace(/[^\u0621-\u064A\s]/g, ' ')
+      .replace(/\s+/g, ' ')
+      .trim();
+  }
+
+  function getCurrentTarget() {
+    return targets.get(select.value) || verse;
+  }
+
+  function renderWords(container, words, statuses) {
+    container.replaceChildren();
+    words.forEach((word, index) => {
+      if (index > 0) container.append(document.createTextNode(' '));
+      const token = document.createElement('span');
+      token.className = 'word-token';
+      if (statuses?.[index] === false) token.classList.add('is-error');
+      if (statuses?.[index] === true) token.classList.add('is-correct');
+      token.textContent = word;
+      container.append(token);
+    });
+  }
+
+  function renderTarget(target, statuses) {
+    renderWords(targetText, target.text.split(/\s+/), statuses);
+  }
+
+  function wordsMatch(expected, spoken, target) {
+    const normalizedSpoken = normalizeArabic(spoken);
+    if (normalizeArabic(expected) === normalizedSpoken) return true;
+    return (target.variants || []).some((variant) => normalizeArabic(variant) === normalizedSpoken);
+  }
+
+  function alignWords(targetWords, spokenWords, target) {
+    const rows = targetWords.length + 1;
+    const columns = spokenWords.length + 1;
+    const distances = Array.from({ length: rows }, () => Array(columns).fill(0));
+    for (let row = 0; row < rows; row += 1) distances[row][0] = row;
+    for (let column = 0; column < columns; column += 1) distances[0][column] = column;
+
+    for (let row = 1; row < rows; row += 1) {
+      for (let column = 1; column < columns; column += 1) {
+        const substitutionCost = wordsMatch(targetWords[row - 1], spokenWords[column - 1], target) ? 0 : 1;
+        distances[row][column] = Math.min(
+          distances[row - 1][column - 1] + substitutionCost,
+          distances[row - 1][column] + 1,
+          distances[row][column - 1] + 1,
+        );
+      }
+    }
+
+    const targetStatuses = Array(targetWords.length).fill(false);
+    const spokenStatuses = Array(spokenWords.length).fill(false);
+    let errors = 0;
+    let row = targetWords.length;
+    let column = spokenWords.length;
+
+    while (row > 0 || column > 0) {
+      if (row > 0 && column > 0) {
+        const matches = wordsMatch(targetWords[row - 1], spokenWords[column - 1], target);
+        const diagonalCost = distances[row - 1][column - 1] + (matches ? 0 : 1);
+        if (distances[row][column] === diagonalCost) {
+          targetStatuses[row - 1] = matches;
+          spokenStatuses[column - 1] = matches;
+          if (!matches) errors += 1;
+          row -= 1;
+          column -= 1;
+          continue;
+        }
+      }
+      if (row > 0 && distances[row][column] === distances[row - 1][column] + 1) {
+        targetStatuses[row - 1] = false;
+        errors += 1;
+        row -= 1;
+      } else {
+        spokenStatuses[column - 1] = false;
+        errors += 1;
+        column -= 1;
+      }
+    }
+
+    return {
+      targetStatuses,
+      spokenStatuses,
+      errors,
+      accuracy: Math.max(0, Math.round((1 - errors / Math.max(targetWords.length, 1)) * 100)),
+    };
+  }
+
+  function setTips(items) {
+    tipsList.replaceChildren();
+    items.forEach((item) => {
+      const tip = document.createElement('li');
+      tip.textContent = item;
+      tipsList.append(tip);
+    });
+  }
+
+  function giveFeedback(target, result) {
+    const message = document.querySelector('#assessment-message');
+    const audience = practice.dataset.audience;
+
+    if (audience === 'kids') {
+      if (result.accuracy === 100) {
+        message.textContent = 'Harika okudun! Bütün kelimeler doğru, yıldız gibi parladın! 🌟';
+        setTips(['İstersen başka bir harf seçip yeni puanlar keşfedebilirsin.']);
+      } else if (result.accuracy >= 70) {
+        message.textContent = 'Çok güzel gidiyorsun! Birkaç kelimeyi daha deneyince tamamlayacaksın.';
+        setTips(['Kırmızı kelimeleri yavaşça tekrar oku.', 'Doğrusunu dinle düğmesi sana yardımcı olabilir.']);
+      } else {
+        message.textContent = 'Güzel bir başlangıç yaptın! Hadi bir kez daha, acele etmeden deneyelim.';
+        setTips(['Önce hedefi dinle, sonra kısa kısa tekrar et.', 'Her denemende biraz daha ilerliyorsun!']);
+      }
+      return;
+    }
+
+    if (result.accuracy === 100) {
+      message.textContent = `${target.name} metniyle tam eşleşme. Güzel çalışma.`;
+      setTips(['Telaffuzu pekiştirmek için hedef metni bir kez daha dinleyip tekrar okuyun.']);
+      return;
+    }
+
+    message.textContent = `${result.errors} kelimede farklılık var. Kırmızı işaretli kelimelere odaklanın.`;
+    const suggestions = [];
+    const missedWords = target.text.split(/\s+/).filter((_, index) => !result.targetStatuses[index]).join(' ');
+    if (/[عحخغ]/u.test(missedWords)) {
+      suggestions.push('İşaretli kelimelerdeki boğaz harflerinin mahrecini yavaşça çalışın.');
+    } else if (/[صضطظ]/u.test(missedWords)) {
+      suggestions.push('Sad, dad, tı ve zı harflerinde kalın sesin mahrecine dikkat edin.');
+    } else if (/ق/u.test(missedWords)) {
+      suggestions.push('Kaf (ق) harfini dilin arka kısmından, kalın bir sesle çıkarmaya çalışın.');
+    } else {
+      suggestions.push('Kırmızı kelimeleri yavaş okuyup harflerin mahrecini ve harekelerini ayrı ayrı kontrol edin.');
+    }
+    suggestions.push('Bu metin karşılaştırması ses kaydından tecvid veya mahreç doğrulaması yapmaz.');
+    setTips(suggestions);
+  }
+
+  function evaluateTranscript(transcript, fromSpeech = false) {
+    const target = getCurrentTarget();
+    const spokenWords = normalizeArabic(transcript).split(' ').filter(Boolean);
+    const targetWords = target.text.split(/\s+/);
+    const result = alignWords(targetWords, spokenWords, target);
+    currentTranscript = transcript.trim();
+    document.querySelector('#accuracy-value').textContent = `${result.accuracy}%`;
+    renderTarget(target, result.targetStatuses);
+    renderWords(recognizedText, spokenWords, result.spokenStatuses);
+    giveFeedback(target, result);
+    repeatButton.disabled = !currentTranscript;
+    speechStatus.textContent = 'Okuman değerlendirildi. Kırmızı kelimeleri tekrar çalışabilirsin.';
+    if (fromSpeech && practice.dataset.audience === 'kids' && result.accuracy >= 80) {
+      const reward = window.KuranAsistani?.awardKidsPractice?.(target.value, result.accuracy);
+      if (reward?.awarded) speechStatus.textContent = 'Sesli okuma görevini tamamladın! XP kazandın.';
+    }
+  }
+
+  function resetPractice() {
+    const target = getCurrentTarget();
+    currentTranscript = '';
+    renderTarget(target);
+    recognizedText.textContent = 'Okuman burada görünecek.';
+    document.querySelector('#accuracy-value').textContent = '—';
+    document.querySelector('#assessment-message').textContent = 'Hazır olduğunda oku; birlikte kontrol edelim.';
+    setTips(['Hedefi tane tane oku; istersen doğrusunu dinleyerek başlayabilirsin.']);
+    speechStatus.textContent = 'Yeni hedef seçildi. Hazır olduğunda sesli oku.';
+    repeatButton.disabled = true;
+    manualTranscript.value = '';
+  }
+
+  function startSpeechRecognition() {
+    if (practice.dataset.audience === 'kids') window.KuranAsistani?.prepareKidsAudio?.();
+    if (!recognitionConstructor) {
+      speechStatus.textContent = 'Bu tarayıcı ar-SA ses tanımayı desteklemiyor. Metni elle girerek değerlendirebilirsin.';
+      return;
+    }
+
+    try {
+      recognition = new recognitionConstructor();
+      recognition.lang = 'ar-SA';
+      recognition.continuous = false;
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = () => {
+        startButton.disabled = true;
+        stopButton.disabled = false;
+        speechStatus.textContent = 'Dinliyorum… hedef metni tane tane oku.';
+      };
+      recognition.onresult = (event) => {
+        const transcript = Array.from(event.results)
+          .map((result) => result[0].transcript)
+          .join(' ')
+          .trim();
+        if (transcript) evaluateTranscript(transcript, true);
+        else speechStatus.textContent = 'Ses metne dönüştürülemedi. Biraz daha yakından ve yavaşça deneyin.';
+      };
+      recognition.onerror = (event) => {
+        const messages = {
+          'not-allowed': 'Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofon erişimine izin verin.',
+          'service-not-allowed': 'Tarayıcı konuşma tanıma servisine izin vermedi.',
+          'no-speech': 'Ses algılanmadı. Mikrofona yaklaşarak tekrar deneyin.',
+          'language-not-supported': 'Bu tarayıcı ar-SA dilini desteklemiyor; metni elle girebilirsiniz.',
+          network: 'Konuşma tanıma servisine bağlanılamadı. Bağlantınızı kontrol edin veya metni elle girin.',
+        };
+        speechStatus.textContent = messages[event.error] || `Ses tanıma başarısız oldu (${event.error}). Metni elle girebilirsiniz.`;
+      };
+      recognition.onend = () => {
+        startButton.disabled = false;
+        stopButton.disabled = true;
+      };
+      recognition.start();
+    } catch (error) {
+      startButton.disabled = false;
+      stopButton.disabled = true;
+      console.warn('Ses tanıma başlatılamadı.', error);
+      speechStatus.textContent = 'Ses tanıma başlatılamadı. Mikrofon iznini ve HTTPS bağlantısını kontrol edin.';
+    }
+  }
+
+  function stopSpeechRecognition() {
+    if (!recognition) return;
+    try {
+      recognition.stop();
+    } catch (error) {
+      console.warn('Ses tanıma durdurulamadı.', error);
+      speechStatus.textContent = 'Ses tanıma durdurulamadı. Sayfayı yenileyip tekrar deneyin.';
+    }
+  }
+
+  function speakArabic(text) {
+    if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
+      speechStatus.textContent = 'Bu tarayıcı sesli okumayı desteklemiyor.';
+      return;
+    }
+    window.speechSynthesis.cancel();
+    const utterance = new SpeechSynthesisUtterance(text);
+    utterance.lang = 'ar-SA';
+    utterance.rate = 0.75;
+    utterance.onerror = () => {
+      speechStatus.textContent = 'Sesli okuma başlatılamadı; bu cihazda ar-SA sesi bulunmuyor olabilir.';
+    };
+    window.speechSynthesis.speak(utterance);
+  }
+
+  renderTarget(getCurrentTarget());
+  select.addEventListener('change', resetPractice);
+  startButton.addEventListener('click', startSpeechRecognition);
+  stopButton.addEventListener('click', stopSpeechRecognition);
+  repeatButton.addEventListener('click', () => speakArabic(currentTranscript));
+  document.querySelector('#speak-target').addEventListener('click', () => speakArabic(getCurrentTarget().text));
+  document.querySelector('#evaluate-manual').addEventListener('click', () => {
+    if (!manualTranscript.value.trim()) {
+      speechStatus.textContent = 'Değerlendirmek için önce Arapça metni girin.';
+      manualTranscript.focus();
+      return;
+    }
+    evaluateTranscript(manualTranscript.value);
+  });
+
+  if (!recognitionConstructor) {
+    speechStatus.textContent = 'Bu tarayıcı ar-SA mikrofon tanımayı desteklemiyor; metni elle girerek devam edebilirsin.';
+  }
+}

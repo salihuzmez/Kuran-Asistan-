@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f7f2">
+    <meta name="description" content="Kendi temponda, anlaşılır derslerle Kur’an öğrenmeye başla.">
+    <title>Yetişkinler İçin — Kur’an Asistanı</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar audience-topbar">
+      <a class="brand" href="./index.html" aria-label="Kur’an Asistanı ana menü">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3.5 27 9.75v12.5L16 28.5 5 22.25V9.75L16 3.5Z" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M16 9v14m-5.8-10.7 11.6 7.4m0-7.4-11.6 7.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="2.3" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-name">Kur’an <span>Asistanı</span></span>
+      </a>
+      <nav class="audience-header-links" aria-label="Sayfa menüsü">
+        <a class="audience-home-link" href="./sureler.html?audience=adults">Namaz Sureleri</a>
+        <a class="audience-home-link" href="./index.html">← Ana menü</a>
+      </nav>
+    </header>
+
+    <main class="audience-page audience-page-adults">
+      <section class="rewards-bar" aria-label="Günlük seri ve puanlar">
+        <div class="reward-pill"><span class="reward-symbol" aria-hidden="true">🔥</span><span><strong data-streak-count>0</strong><small>gün seri</small></span></div>
+        <div class="reward-pill"><span class="reward-symbol reward-star" aria-hidden="true">★</span><span><strong data-star-count>0</strong><small>yıldız</small></span></div>
+        <div class="reward-pill"><span class="reward-symbol reward-points" aria-hidden="true">✦</span><span><strong data-total-points>0</strong><small>puan</small></span></div>
+      </section>
+      <a class="audience-back-link" href="./index.html">← Ana menüye dön</a>
+      <section class="audience-hero audience-hero-adults" aria-labelledby="adults-title">
+        <div class="audience-hero-copy">
+          <p class="audience-page-label">YETİŞKİNLER İÇİN</p>
+          <h1 id="adults-title">Her zaman güzel bir başlangıç.</h1>
+          <p>Kur’an okumayı öğrenmek veya bilgini tazelemek için kendi temponda, anlaşılır derslerle ilerle.</p>
+          <span class="audience-hero-note"><span aria-hidden="true">✦</span> Küçük ve düzenli adımlar</span>
+        </div>
+        <div class="adults-illustration" aria-hidden="true">
+          <span class="adults-orbit"></span>
+          <span class="adults-orbit adults-orbit-inner"></span>
+          <span class="adults-moon"></span>
+          <span class="adults-book"><span>۞</span><i></i><i></i><i></i></span>
+        </div>
+      </section>
+
+      <section class="tecvid-section" aria-labelledby="tecvid-title">
+        <div class="adult-module-heading">
+          <div>
+            <p class="eyebrow">DOĞRU VE GÜZEL OKUMA</p>
+            <h2 id="tecvid-title">Temel Tecvid Dersleri</h2>
+          </div>
+          <p>Bir kurala dokun; kısa açıklamayı ve harekeli örneği incele, Arapça sesini dinle.</p>
+        </div>
+        <div class="tecvid-grid" id="tecvid-grid"></div>
+        <p class="tecvid-status" id="tecvid-status" role="status" aria-live="polite">Örnekleri dinlemek için bir kural kartı seçin.</p>
+      </section>
+
+      <section class="reading-practice" id="reading-practice" data-audience="adults" aria-labelledby="practice-title">
+        <div class="practice-heading">
+          <div>
+            <p class="eyebrow">SES TANIMA İLE OKUMA</p>
+            <h2 id="practice-title">Sesli okuma alıştırması</h2>
+          </div>
+          <p>Bir harf ya da ayet seçip ar-SA konuşma tanıma ile oku.</p>
+        </div>
+        <div class="practice-layout">
+          <div class="practice-workspace">
+            <label class="practice-select-label" for="practice-target-select">Çalışma hedefi</label>
+            <select class="practice-select" id="practice-target-select">
+              <option value="ayah">Ayet · Müzzemmil Suresi, 4. ayet</option>
+              <optgroup label="Arap harfleri" id="letter-target-options"></optgroup>
+            </select>
+            <p class="practice-instruction">Hedefi tane tane ve sesli oku:</p>
+            <div class="practice-target-text" id="practice-target-text" lang="ar" dir="rtl"></div>
+            <div class="practice-controls">
+              <button class="button button-primary" id="start-recording" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><rect x="7" y="2.5" width="6" height="10" rx="3" fill="none" stroke="currentColor" stroke-width="1.6"/><path d="M4.5 9.5a5.5 5.5 0 0 0 11 0M10 15v2.5m-3 0h6" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"/></svg>
+                Mikrofona bas ve oku
+              </button>
+              <button class="button button-soft" id="stop-recording" type="button" disabled>Durdur</button>
+              <button class="button button-soft" id="repeat-transcript" type="button" disabled>Tekrar dinle</button>
+              <button class="button button-soft" id="speak-target" type="button">Doğrusunu dinle</button>
+            </div>
+            <p class="speech-status" id="speech-status" role="status" aria-live="polite">Mikrofon izni ver ve hedef metni sesli oku.</p>
+            <div class="transcript-result">
+              <span class="result-label">Tanınan okuma</span>
+              <div class="recognized-text" id="recognized-text" lang="ar" dir="rtl" aria-live="polite">Okuman burada görünecek.</div>
+            </div>
+            <details class="manual-entry">
+              <summary>Mikrofon çalışmıyor mu? Metni elle gir</summary>
+              <label class="visually-hidden" for="manual-transcript">Arapça okuma metni</label>
+              <textarea id="manual-transcript" lang="ar" dir="rtl" rows="2" placeholder="Arapça metni buraya yaz"></textarea>
+              <button class="button button-primary" id="evaluate-manual" type="button">Metni değerlendir</button>
+            </details>
+            <p class="practice-privacy-note">Ses tanıma tarayıcıya bağlıdır; bazı tarayıcılar sesi çevrimiçi işleyebilir.</p>
+          </div>
+          <aside class="assessment-panel" aria-labelledby="assessment-title">
+            <div class="assessment-heading">
+              <div>
+                <p class="eyebrow">METİN EŞLEŞTİRME</p>
+                <h3 id="assessment-title">Okuma değerlendirmesi</h3>
+              </div>
+              <span class="assessment-sparkle" aria-hidden="true">✦</span>
+            </div>
+            <div class="assessment-score"><strong id="accuracy-value">—</strong><span>doğruluk</span></div>
+            <p class="assessment-message" id="assessment-message">Okumanı başlatınca eşleşme ve çalışma önerileri burada görünür.</p>
+            <ul class="assessment-tips" id="assessment-tips">
+              <li>Kırmızı kelimeleri yavaşça tekrar et; harflerin mahrecine ve med miktarına dikkat et.</li>
+            </ul>
+            <p class="assessment-note">Bu önizleme yalnızca konuşmadan tanınan metni karşılaştırır; gerçek bir yapay zekâ veya ses temelli tecvid değerlendirme servisine bağlı değildir.</p>
+          </aside>
+        </div>
+      </section>
+
+      <section class="letter-section" aria-labelledby="letters-title">
+        <div class="audience-learning-heading">
+          <div>
+            <p class="eyebrow">TEMELDEN BAŞLA</p>
+            <h2 id="letters-title">Elifba kartları</h2>
+          </div>
+          <p>Her gün giriş +5, ilk kez seçtiğin harf +2 puan kazandırır. Her 50 puanda bir yıldız alırsın.</p>
+        </div>
+        <div class="letter-grid" id="letter-grid" aria-label="Arap alfabesi harfleri"></div>
+      </section>
+
+      <section class="hatim-section" aria-labelledby="hatim-title">
+        <div class="adult-module-heading">
+          <div>
+            <p class="eyebrow">DÜZENLİ TAKİP ET</p>
+            <h2 id="hatim-title">Hatim &amp; Ezber Takip Çizelgesi</h2>
+          </div>
+          <p>Tamamladığın cüzleri ve ezberlediğin sureleri işaretle; ilerlemen bu cihazda saklanır.</p>
+        </div>
+        <div class="hatim-progress-card">
+          <div class="hatim-progress-heading">
+            <div>
+              <span class="hatim-progress-label">GENEL TAMAMLANMA</span>
+              <strong id="hatim-progress-value">0%</strong>
+            </div>
+            <span class="hatim-progress-count" id="hatim-progress-count">0 / 41 görev</span>
+          </div>
+          <div class="hatim-progress-track" id="hatim-progress" role="progressbar" aria-label="Hatim ve ezber tamamlanma oranı" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+            <span id="hatim-progress-fill"></span>
+          </div>
+          <p id="hatim-save-status" class="hatim-save-status" role="status" aria-live="polite">İşaretlemeler bu cihazda saklanır.</p>
+        </div>
+        <div class="hatim-columns">
+          <section class="hatim-list-card" aria-labelledby="juz-title">
+            <div class="hatim-list-heading">
+              <div><h3 id="juz-title">Cüz takibi</h3><p>Bitirdiğin cüzleri seç</p></div>
+              <strong id="juz-count">0 / 30</strong>
+            </div>
+            <div class="juz-grid" id="juz-grid" aria-label="1 ile 30 arasındaki cüzler"></div>
+          </section>
+          <section class="hatim-list-card" aria-labelledby="memorized-surahs-title">
+            <div class="hatim-list-heading">
+              <div><h3 id="memorized-surahs-title">Sure ezberi</h3><p>Ezberlediklerini işaretle</p></div>
+              <strong id="memorized-surah-count">0 / 11</strong>
+            </div>
+            <div class="memorized-surah-list" id="memorized-surah-list"></div>
+          </section>
+        </div>
+      </section>
+
+      <section class="audience-learning" aria-labelledby="adults-steps-title">
+        <div class="audience-learning-heading">
+          <div>
+            <p class="eyebrow">KENDİ YOLCULUĞUN</p>
+            <h2 id="adults-steps-title">Adım adım öğren</h2>
+          </div>
+          <p>Temel bilgiden güzel okumaya doğru, sana uygun bir sıra.</p>
+        </div>
+        <div class="audience-step-grid">
+          <article class="audience-step">
+            <span class="step-number step-number-sage">01</span>
+            <h3>Harfleri öğren</h3>
+            <p>Arapça harfleri ve farklı yazılış biçimlerini tanı.</p>
+          </article>
+          <article class="audience-step">
+            <span class="step-number step-number-sand">02</span>
+            <h3>Okumayı geliştir</h3>
+            <p>Harfleri birleştir, doğru telaffuz ve okuma alıştırmaları yap.</p>
+          </article>
+          <article class="audience-step">
+            <span class="step-number step-number-sage">03</span>
+            <h3>Güzel okumaya ilerle</h3>
+            <p>Tecvid bilgini geliştir ve kısa surelerle düzenli pratik yap.</p>
+          </article>
+        </div>
+      </section>
+      <p class="audience-footer">Bugün ayıracağın birkaç dakika iyi bir başlangıç olabilir. <a href="./index.html">Ana menüye dön</a></p>
+    </main>
+    <dialog class="lesson-dialog letter-dialog" id="letter-dialog" aria-labelledby="letter-name">
+      <button class="dialog-close" type="button" data-close-letter aria-label="Pencereyi kapat">×</button>
+      <span class="tag tag-green">ELİFBA KARTI</span>
+      <p class="dialog-arabic" id="selected-letter" lang="ar" dir="rtl"></p>
+      <h2 id="letter-name"></h2>
+      <p class="letter-pronunciation" id="letter-pronunciation"></p>
+      <div class="dialog-tip" id="letter-tip"></div>
+    </dialog>
+    <div class="learning-toast" id="learning-toast" role="status" aria-live="polite"></div>
+    <script src="./learning.js" defer></script>
+    <script src="./practice.js" defer></script>
+    <script src="./adult-modules.js" defer></script>
+  </body>
+</html>

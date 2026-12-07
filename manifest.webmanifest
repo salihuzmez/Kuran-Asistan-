@@ -1,0 +1,21 @@
+{
+  "id": "./",
+  "name": "Kur’an Asistanı",
+  "short_name": "Kur’an",
+  "description": "Kur’an öğrenme yolculuğuna her gün küçük bir adımla devam et.",
+  "lang": "tr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#f6f7f2",
+  "theme_color": "#f6f7f2",
+  "icons": [
+    {
+      "src": "./icons/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}

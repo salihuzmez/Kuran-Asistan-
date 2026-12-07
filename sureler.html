@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="tr">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f6f7f2">
+    <meta name="description" content="Namaz surelerini Arapça metin, Türkçe okunuş ve anlamlarıyla çalış.">
+    <title>Namaz Sureleri — Kur’an Asistanı</title>
+    <link rel="manifest" href="./manifest.webmanifest">
+    <link rel="icon" href="./icons/icon.svg" type="image/svg+xml">
+    <link rel="stylesheet" href="./styles.css">
+  </head>
+  <body>
+    <header class="topbar surah-topbar">
+      <a class="brand" href="./index.html" aria-label="Kur’an Asistanı ana sayfa">
+        <span class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 32 32" fill="none">
+            <path d="M16 3.5 27 9.75v12.5L16 28.5 5 22.25V9.75L16 3.5Z" stroke="currentColor" stroke-width="1.7"/>
+            <path d="M16 9v14m-5.8-10.7 11.6 7.4m0-7.4-11.6 7.4" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/>
+            <circle cx="16" cy="16" r="2.3" fill="currentColor"/>
+          </svg>
+        </span>
+        <span class="brand-name">Kur’an <span>Asistanı</span></span>
+      </a>
+      <a class="audience-home-link" href="./index.html">← Ana menü</a>
+    </header>
+
+    <main class="surah-page">
+      <section class="rewards-bar surah-rewards" aria-label="Günlük seri ve puanlar">
+        <div class="reward-pill"><span class="reward-symbol" aria-hidden="true">🔥</span><span><strong data-streak-count>0</strong><small>gün seri</small></span></div>
+        <div class="reward-pill"><span class="reward-symbol reward-star" aria-hidden="true">★</span><span><strong data-star-count>0</strong><small>yıldız</small></span></div>
+        <div class="reward-pill"><span class="reward-symbol reward-points" aria-hidden="true">✦</span><span><strong data-total-points>0</strong><small>puan</small></span></div>
+      </section>
+
+      <a class="audience-back-link" href="./index.html">← Ana menüye dön</a>
+      <section class="surah-page-heading" aria-labelledby="surah-page-title">
+        <p class="eyebrow">OKU · DİNLE · EZBERLE</p>
+        <h1 id="surah-page-title">Namaz Sureleri</h1>
+        <p>Sureyi seç; Arapça kelimelere dokunarak dinle veya baştan sona sesli okumayı başlat.</p>
+      </section>
+
+      <div class="surah-layout">
+        <nav class="surah-navigation" id="surah-navigation" aria-label="Sure seçimi"></nav>
+
+        <article class="surah-reader" aria-labelledby="selected-surah-name">
+          <header class="surah-reader-header">
+            <div>
+              <p class="eyebrow" id="selected-surah-reference"></p>
+              <h2 id="selected-surah-name"></h2>
+              <p class="surah-name-meaning" id="selected-surah-meaning"></p>
+            </div>
+            <div class="surah-player">
+              <button class="button button-primary" id="play-surah" type="button">
+                <svg viewBox="0 0 20 20" aria-hidden="true"><path d="m7 4 9 6-9 6V4Z" fill="currentColor"/></svg>
+                Sureyi Baştan Sona Dinle
+              </button>
+              <button class="button button-soft" id="stop-surah" type="button" disabled>Durdur</button>
+            </div>
+            <p class="surah-player-status" id="surah-player-status" role="status" aria-live="polite">Ayetler, cihazın ar-SA ses desteğiyle sırayla okunur.</p>
+          </header>
+
+          <div class="surah-prose-note">Arapça kelimeler tek tek seçilebilir. Türkçe okunuşlar ve anlamlar sureyi çalışmaya yardımcı olmak için sunulmuştur.</div>
+          <section class="surah-text" id="surah-text" aria-label="Sure metni"></section>
+          <p class="surah-translation-note">Türkçe anlamlar sadeleştirilmiş, özgün anlam aktarımlarıdır; tefsir yerine geçmez.</p>
+        </article>
+      </div>
+    </main>
+
+    <div class="learning-toast" id="learning-toast" role="status" aria-live="polite"></div>
+    <script src="./learning.js" defer></script>
+    <script src="./sureler-data.js" defer></script>
+    <script src="./sureler.js" defer></script>
+  </body>
+</html>
