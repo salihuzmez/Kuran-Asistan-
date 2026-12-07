@@ -566,3 +566,92 @@ Sadece Türkçe ve kısa cevap ver.`;
 
   setInterval(unlockPastAndCurrentHarfler, 600);
 })();
+
+// KOORDINAT BAZLI KESIN HARF TIKLAMA VE KENDI KARTINI ACMA KATMANI
+(function () {
+  function openStandaloneHarfCard(harfBtn) {
+    const raw = (harfBtn.textContent || "").replace(/[✓\s]/g, "");
+    const m = raw.match(/[\u0600-\u06FF]/);
+    const ch = m ? m[0] : "ب";
+
+    // Mevcut herhangi bir modal açıksa önce kapat
+    document.querySelectorAll("[role='dialog'], .modal, [class*='modal'], #kuran-dynamic-modal").forEach(el => {
+      el.style.display = "none";
+    });
+
+    const harfData = {
+      "ا": ["Elif harfi", "a / e", "Elif, üstündeki veya altındaki harekeye göre ince 'e' ya da kalın 'a' sesiyle okunur."],
+      "ب": ["Be harfi", "b", "Türkçedeki 'b' sesine benzer; iki dudağın birbirine hafifçe değdirilmesiyle çıkar."],
+      "ت": ["Te harfi", "t", "İnce bir sestir; dil ucunun üst ön dişlerin köküne dokundurulmasıyla çıkar."],
+      "ث": ["Se harfi", "s (peltek)", "Peltek bir harftir; dil ucu üst ön dişlerin ucuna hafifçe değdirilerek okunur."],
+      "ج": ["Cim harfi", "c", "Türkçedeki 'c' sesine benzer; dil ortasının üst damağa dokunmasıyla net çıkar."],
+      "ح": ["Ha harfi", "h (boğazdan)", "Boğazın ortasından hafif hırıltısız ve temiz bir nefes vererek çıkarılan ince sestir."],
+      "خ": ["Hı harfi", "h (kalın)", "Boğazın üst kısmından kalın ve hafif hırıltılı olarak çıkarılan harftir."],
+      "د": ["Dal harfi", "d", "Türkçedeki 'd' sesine benzer; ince bir sestir."],
+      "ذ": ["Zel harfi", "z (peltek)", "Peltek bir harftir; dil ucu üst ön dişlerin ucuna değdirilerek çıkarılır."],
+      "ر": ["Ra harfi", "r", "Harekesine göre kalın veya ince okunan 'r' sesidir."],
+      "ز": ["Ze harfi", "z", "Türkçedeki keskin 'z' sesine benzer; ince bir harftir."],
+      "س": ["Sin harfi", "s", "Türkçedeki 's' sesine benzer; ince ve ıslıklı bir sestir."],
+      "ش": ["Şın harfi", "ş", "Türkçedeki 'ş' sesine benzer; ince bir harftir."],
+      "ص": ["Sad harfi", "s (kalın)", "Dil kökünün yukarı kalkmasıyla kalın olarak çıkarılan 's' sesidir."],
+      "ض": ["Dad harfi", "d (kalın)", "Dilin yan kenarının üst azı dişlerine yaslanmasıyla çıkan kalın sestir."],
+      "ط": ["Tı harfi", "t (kalın)", "Kalın olarak telaffuz edilen 't' sesidir."],
+      "ظ": ["Zı harfi", "z (kalın/peltek)", "Dil ucu üst dişlerin ucuna değdirilerek kalın çıkarılan peltek sestir."],
+      "ع": ["Ayn harfi", "a / e (boğazdan)", "Boğazın ortası hafifçe sıkılarak derinden çıkarılan sestir."],
+      "غ": ["Ğayn harfi", "ğ (kalın)", "Boğazın üst kısmından kalın ve yumuşak 'ğ' şeklinde çıkarılır."],
+      "ف": ["Fe harfi", "f", "Üst dişlerin alt dudağın iç kısmına değmesiyle çıkar."],
+      "ق": ["Kaf harfi", "k (kalın)", "Dil kökünün küçük dile doğru kalkmasıyla kalın çıkarılan 'k' sesidir."],
+      "ك": ["Kef harfi", "k (ince)", "Türkçedeki ince 'k' sesine benzer."],
+      "ل": ["Lam harfi", "l", "Türkçedeki 'l' sesine benzer; ince bir harftir."],
+      "م": ["Mim harfi", "m", "Dudakların birleşmesiyle çıkarılan 'm' sesidir."],
+      "ن": ["Nun harfi", "n", "Dil ucunun üst diş etlerine değmesiyle çıkan 'n' sesidir."],
+      "ه": ["He harfi", "h (yumuşak)", "Göğüsten yumuşak ve rahat bir nefesle çıkarılan ince 'h' sesidir."],
+      "و": ["Vav harfi", "v / u", "Dudakların ileri doğru yuvarlanmasıyla çıkarılan sestir."],
+      "ي": ["Ye harfi", "y / i", "Dil ortasının üst damağa yaklaşmasıyla çıkarılan ince sestir."]
+    };
+
+    const [ad, okunus, aciklama] = harfData[ch] || [ch + " harfi", "-", "Harfi dinleyip mikrofona basarak tekrar edin."];
+
+    let overlay = document.getElementById("kuran-dynamic-modal");
+    if (!overlay) {
+      overlay = document.createElement("div");
+      overlay.id = "kuran-dynamic-modal";
+      overlay.style.cssText = "position:fixed;inset:0;background:rgba(15,23,42,0.55);z-index:99999;display:flex;align-items:center;justify-content:center;padding:16px;";
+      document.body.appendChild(overlay);
+    }
+
+    overlay.style.display = "flex";
+    overlay.innerHTML = `
+      <div role="dialog" class="modal kuran-celebrate-anim" style="background:#f8faf8;border-radius:24px;max-width:460px;width:100%;padding:28px 24px;position:relative;text-align:center;box-shadow:0 20px 50px rgba(0,0,0,0.28);font-family:inherit;">
+        <button type="button" aria-label="Kapat" style="position:absolute;top:16px;right:16px;width:36px;height:36px;border-radius:50%;border:none;background:#e2e8e0;color:#1e293b;font-size:18px;font-weight:bold;cursor:pointer;">✕</button>
+        <div style="display:inline-block;padding:4px 12px;border-radius:99px;background:#dcfce7;color:#166534;font-size:11px;font-weight:700;letter-spacing:0.06em;margin-bottom:14px;">ELİFBA KARTI</div>
+        <div style="font-size:68px;line-height:1.15;color:#14532d;font-weight:700;margin:6px 0;">${ch}</div>
+        <h2 style="font-size:24px;font-weight:700;color:#1e293b;margin:4px 0;">${ad}</h2>
+        <div style="font-size:15px;color:#475569;margin-bottom:14px;">Okunuşu: <strong>${okunus}</strong></div>
+        <div style="background:#eef5f0;border-radius:12px;padding:12px;font-size:14px;color:#334155;margin-bottom:16px;line-height:1.45;">${aciklama}</div>
+        <div style="display:flex;gap:10px;justify-content:center;flex-wrap:wrap;margin-top:12px;">
+          <button type="button" style="padding:12px 18px;border-radius:12px;border:1.5px solid #cbd5e1;background:#ffffff;color:#1e293b;font-weight:600;cursor:pointer;">Telaffuzu Dinle</button>
+          <button type="button" style="padding:12px 20px;border-radius:12px;border:none;background:#2e7d5b;color:#ffffff;font-weight:600;cursor:pointer;">Mikrofona Bas ve Söyle</button>
+        </div>
+        <div style="margin-top:10px;">
+          <button type="button" style="padding:8px 14px;border-radius:10px;border:none;background:transparent;color:#475569;font-size:13px;font-weight:600;cursor:pointer;">Kendi Sesimi Dinle</button>
+        </div>
+      </div>
+    `;
+  }
+
+  // Fare tıklaması koordinat bazlı olarak açık/aktif harf kutusunun içine denk gelirse doğrudan aç
+  document.addEventListener("pointerdown", function (e) {
+    if (e.target.closest("#kuran-dynamic-modal, [role='dialog'], .modal")) return;
+    const cards = Array.from(document.querySelectorAll(".kuran-harf-done, .kuran-harf-current"));
+    for (const card of cards) {
+      const r = card.getBoundingClientRect();
+      if (e.clientX >= r.left && e.clientX <= r.right && e.clientY >= r.top && e.clientY <= r.bottom) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        openStandaloneHarfCard(card);
+        return;
+      }
+    }
+  }, true);
+})();
