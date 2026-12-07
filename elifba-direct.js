@@ -1,5 +1,4 @@
 (function () {
-  console.log("ELIFBA_DIRECT_V3_YUKLENDI");
   const HARFLER = [
     { ch: "ا", dosya: "alif", ad: "Elif", okunus: "a / e", aciklama: "Üstündeki veya altındaki harekeye göre ince 'e' ya da kalın 'a' sesiyle okunur." },
     { ch: "ب", dosya: "baa", ad: "Be", okunus: "b", aciklama: "İki dudağın birbirine hafifçe değdirilmesiyle çıkar." },
@@ -35,8 +34,8 @@
   let lastBlobUrl = null;
   let recording = false;
 
-  const getDone = () => { try { return JSON.parse(localStorage.getItem("kuran_done_direct") || "[]"); } catch { return []; } };
-  const addDone = (ch) => { const d = getDone(); if (!d.includes(ch)) { d.push(ch); localStorage.setItem("kuran_done_direct", JSON.stringify(d)); } };
+  const getDone = () => { try { return JSON.parse(localStorage.getItem("kuran_done_letter_grid") || "[]"); } catch { return []; } };
+  const addDone = (ch) => { const d = getDone(); if (!d.includes(ch)) { d.push(ch); localStorage.setItem("kuran_done_letter_grid", JSON.stringify(d)); } };
 
   window.__OPEN_HARF__ = function (idx) {
     const h = HARFLER[idx];
@@ -67,7 +66,7 @@
     `;
 
     const st = document.getElementById("dm-status");
-    document.getElementById("dm-close").onclick = () => { if (activeAudio) activeAudio.pause(); m.style.display = "none"; buildGrid(); };
+    document.getElementById("dm-close").onclick = () => { if (activeAudio) activeAudio.pause(); m.style.display = "none"; renderLetterGrid(); };
     document.getElementById("dm-listen").onclick = () => {
       if (activeAudio) activeAudio.pause();
       activeAudio = new Audio(`./audio/harfler/${h.dosya}.mp3`);
@@ -115,7 +114,7 @@
               const sc = pm ? parseInt(pm[1] || pm[2], 10) : 0;
               if (reply.includes("[BASARILI]") || sc >= 70) {
                 addDone(h.ch);
-                buildGrid();
+                renderLetterGrid();
                 st.innerHTML = "🎉 <b>Tebrikler! (%70+ Başarı)</b> " + reply.replace("[BASARILI]", "");
                 if (idx + 1 < HARFLER.length) {
                   st.innerHTML += `<br><small>⏳ 2 saniye içinde <b>${HARFLER[idx + 1].ad}</b> açılıyor...</small>`;
@@ -144,24 +143,21 @@
     };
   };
 
-  function buildGrid() {
-    // Elif metnini içeren en küçük kutuyu bul ("Elif" yazısı üzerinden)
-    const elifLabel = Array.from(document.querySelectorAll("*")).find(el =>
-      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "Elif"
-    );
-    const gridContainer = elifLabel ? (elifLabel.parentElement?.parentElement || elifLabel.parentElement) : null;
-    if (!gridContainer) return;
+  function renderLetterGrid() {
+    const grid = document.getElementById("letter-grid");
+    if (!grid) return;
 
     const done = getDone();
     let curIdx = HARFLER.findIndex(h => !done.includes(h.ch));
     if (curIdx === -1) curIdx = 0;
 
-    gridContainer.innerHTML = "";
-    gridContainer.style.display = "grid";
-    gridContainer.style.gridTemplateColumns = "repeat(auto-fill, minmax(105px, 1fr))";
-    gridContainer.style.gap = "12px";
-    gridContainer.style.position = "relative";
-    gridContainer.style.zIndex = "99999";
+    // Eğer bizim düğmelerimiz zaten çiziliyse ve durum değişmediyse tekrar silme
+    const sig = done.join(",") + "|" + curIdx;
+    if (grid.dataset.sig === sig && grid.querySelector(".kuran-letter-btn")) return;
+    grid.dataset.sig = sig;
+
+    grid.innerHTML = "";
+    grid.style.pointerEvents = "auto";
 
     HARFLER.forEach((h, idx) => {
       const isDone = done.includes(h.ch);
@@ -170,8 +166,9 @@
 
       const card = document.createElement("button");
       card.type = "button";
+      card.className = "kuran-letter-btn";
       card.style.cssText = `
-        padding: 14px 8px;
+        padding: 16px 8px;
         border-radius: 16px;
         text-align: center;
         position: relative;
@@ -184,7 +181,7 @@
       card.innerHTML = `
         ${isDone ? '<span style="position:absolute;top:6px;right:8px;background:#16a34a;color:#fff;border-radius:50%;width:18px;height:18px;font-size:11px;font-weight:bold;display:flex;align-items:center;justify-content:center;">✓</span>' : ""}
         ${!unlocked ? '<span style="position:absolute;top:6px;right:8px;font-size:12px;">🔒</span>' : ""}
-        <div style="font-size:34px;font-weight:700;color:#14532d;line-height:1.2;">${h.ch}</div>
+        <div style="font-size:36px;font-weight:700;color:#14532d;line-height:1.2;">${h.ch}</div>
         <div style="font-size:13px;font-weight:600;color:#374151;margin-top:4px;">${h.ad}</div>
       `;
       card.onclick = (e) => {
@@ -196,17 +193,9 @@
         }
         window.__OPEN_HARF__(idx);
       };
-      gridContainer.appendChild(card);
+      grid.appendChild(card);
     });
-    console.log("IZGARA_TAMAM");
   }
 
-  setInterval(() => {
-    const elifLabel = Array.from(document.querySelectorAll("*")).find(el =>
-      !el.closest("#direct-harf-modal") && el.children.length === 0 && el.textContent.trim() === "Elif"
-    );
-    if (elifLabel && elifLabel.tagName !== "DIV" || (elifLabel && !elifLabel.closest("button"))) {
-      buildGrid();
-    }
-  }, 600);
+  setInterval(renderLetterGrid, 400);
 })();
