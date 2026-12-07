@@ -57,6 +57,7 @@
               <button class="button button-soft" id="stop-surah" type="button" disabled>Durdur</button>
             </div>
             <p class="surah-player-status" id="surah-player-status" role="status" aria-live="polite">Ayetler, cihazın ar-SA ses desteğiyle sırayla okunur.</p>
+            <div class="surah-ai-controls" id="surah-ai-controls"></div>
           </header>
 
           <div class="surah-prose-note">Arapça kelimeler tek tek seçilebilir. Türkçe okunuşlar ve anlamlar sureyi çalışmaya yardımcı olmak için sunulmuştur.</div>
@@ -67,6 +68,7 @@
     </main>
 
     <div class="learning-toast" id="learning-toast" role="status" aria-live="polite"></div>
+    <script src="./ai-learning.js" defer></script>
     <script src="./learning.js" defer></script>
     <script src="./sureler-data.js" defer></script>
     <script src="./sureler.js" defer></script>

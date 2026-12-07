@@ -5,6 +5,7 @@ const tajwidRules = [
     tag: 'Sesi uzatma',
     description: 'Med harfi (ا، و، ي), kendinden önceki uygun harekeye göre sesi uzatır. Aslî med genellikle iki hareke uzatılır.',
     examples: ['قَالَ', 'يَقُولُ'],
+    audioExamples: [{ surah: 2, ayah: 31 }, { surah: 2, ayah: 8 }],
     pronunciation: 'Kâle · yekûlü',
   },
   {
@@ -13,6 +14,7 @@ const tajwidRules = [
     tag: 'İki üstün · iki esre · iki ötre',
     description: 'Kelime sonundaki çift hareke, kelimeye n sesi ekler. Sonraki harfe göre okunuşu değişebilir.',
     examples: ['كِتَابٌ', 'كِتَابًا', 'كِتَابٍ'],
+    audioExamples: [{ surah: 2, ayah: 2 }, { surah: 2, ayah: 2 }, { surah: 2, ayah: 2 }],
     pronunciation: 'Kitâbün · kitâben · kitâbin',
   },
   {
@@ -21,6 +23,7 @@ const tajwidRules = [
     tag: 'Açık okuma',
     description: 'Nun sakine veya tenvinden sonra boğaz harflerinden (ء ه ع ح غ خ) biri gelirse nun sesi açıkça okunur.',
     examples: ['مِنْ هَادٍ', 'أَنْعَمْتَ'],
+    audioExamples: [{ surah: 72, ayah: 20 }, { surah: 1, ayah: 7 }],
     pronunciation: 'Min hâdin · enamte',
   },
   {
@@ -29,6 +32,7 @@ const tajwidRules = [
     tag: 'Birleştirerek okuma',
     description: 'Nun sakine veya tenvinden sonra ي ر م ل و ن harflerinden biri gelince ses sonraki harfe katılır; gunne durumu harfe göre değişir.',
     examples: ['مِنْ رَبِّهِمْ', 'مَنْ يَعْمَلْ'],
+    audioExamples: [{ surah: 2, ayah: 23 }, { surah: 99, ayah: 7 }],
     pronunciation: 'Mir rabbihim · men ya’mel',
   },
   {
@@ -37,6 +41,7 @@ const tajwidRules = [
     tag: 'Dönüştürerek okuma',
     description: 'Nun sakine veya tenvinden sonra ب gelirse nun sesi, gunne ile gizli bir mim sesine dönüşür.',
     examples: ['مِنْ بَعْدِ', 'سَمِيعٌ بَصِيرٌ'],
+    audioExamples: [{ surah: 2, ayah: 27 }, { surah: 22, ayah: 75 }],
     pronunciation: 'Mim ba’di · semîum basîr',
   },
   {
@@ -45,6 +50,7 @@ const tajwidRules = [
     tag: 'Gizleyerek okuma',
     description: 'Nun sakine veya tenvinden sonra izhar ve idgam harfleri dışındaki ihfa harfleri gelince nun sesi gunne ile gizlenir.',
     examples: ['مِنْ شَرِّ', 'أَنْفُسَكُمْ'],
+    audioExamples: [{ surah: 113, ayah: 2 }, { surah: 9, ayah: 128 }],
     pronunciation: 'Min şerri · enfuseküm',
   },
   {
@@ -53,6 +59,7 @@ const tajwidRules = [
     tag: 'Yankılı ses',
     description: 'ق ط ب ج د harflerinden biri sakin olduğunda ses, özellikle duruşta, hafif yankı verilerek çıkarılır.',
     examples: ['يَجْعَلْ', 'الْفَلَقْ'],
+    audioExamples: [{ surah: 2, ayah: 26 }, { surah: 113, ayah: 1 }],
     pronunciation: 'Yec’al · el-felek',
   },
 ];
@@ -230,21 +237,73 @@ document.querySelector('#tecvid-grid').addEventListener('click', (event) => {
     card.classList.toggle('is-active', selected);
     card.setAttribute('aria-pressed', String(selected));
   });
+  renderTajwidWorkspace(rule);
+});
+
+function renderTajwidWorkspace(rule) {
+  const workspace = document.querySelector('#tecvid-workspace');
   const status = document.querySelector('#tecvid-status');
-  status.textContent = `${rule.title}: ${rule.pronunciation}`;
-  if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
-    status.textContent += ' · Bu tarayıcı sesli okumayı desteklemiyor.';
+  workspace.hidden = false;
+  workspace.replaceChildren();
+
+  const heading = createElement('h3', 'tecvid-workspace-title', `${rule.title} uygulaması`);
+  const instruction = createElement('p', 'tecvid-workspace-copy', rule.description);
+  workspace.append(heading, instruction);
+
+  rule.examples.forEach((example, index) => {
+    const audio = rule.audioExamples[index];
+    const item = createElement('div', 'tecvid-example-item');
+    const text = createElement('strong', 'tecvid-example-arabic', example);
+    text.setAttribute('lang', 'ar');
+    text.setAttribute('dir', 'rtl');
+    const controls = createElement('div', 'tecvid-example-controls');
+    const listen = createElement('button', 'button button-soft', 'Örneği Dinle');
+    listen.type = 'button';
+    listen.addEventListener('click', () => window.KuranAI?.playEveryAyah?.(audio.surah, audio.ayah, status));
+    const mic = createElement('button', 'button button-primary', 'Mikrofonla Uygula');
+    mic.type = 'button';
+    mic.addEventListener('click', () => startTajwidRecording(rule, example, mic, status));
+    const replay = createElement('button', 'button button-soft', 'Kendini Geri Dinle');
+    replay.type = 'button';
+    replay.addEventListener('click', () => window.KuranAI?.replayRecording?.(status));
+    controls.append(listen, mic, replay);
+    item.append(text, controls);
+    workspace.append(item);
+  });
+}
+
+async function startTajwidRecording(rule, example, button, status) {
+  if (button.dataset.phase === 'finish') {
+    const ready = await window.KuranAI.finishRecording(status);
+    if (!ready) return;
+    try {
+      const result = await window.KuranAI.analyzeWithGemini(
+        `Bu Kur'an tecvid örneğini değerlendir: hedef kural ${rule.title}, hedef örnek "${example}". Kelime doğruluğunu, telaffuzu ve kural uygulamasını kontrol et. Uygulama başarılıysa approved true yap.`,
+      );
+      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      if (!approved) {
+        status.textContent = `Tekrar deneyin: ${result.feedback || 'Örnek kuralına odaklanarak yavaşça okuyun.'}`;
+        button.dataset.phase = '';
+        button.textContent = 'Mikrofonla Uygula';
+        return;
+      }
+      window.KuranAI.awardGeneralPoints(5, `Maşallah! ${rule.title} uygulaması başarılı: +5 puan!`);
+      window.KuranAI.celebrate(`${rule.title} uygulaması başarılı!`);
+      status.textContent = 'Tebrikler, tecvid uygulamanı başarıyla tamamladın.';
+      button.dataset.phase = '';
+      button.textContent = 'Tekrar Uygula';
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'Gemini doğrulaması yapılamadı.';
+    }
     return;
   }
-  window.speechSynthesis.cancel();
-  const utterance = new SpeechSynthesisUtterance(rule.examples.join(' '));
-  utterance.lang = 'ar-SA';
-  utterance.rate = 0.75;
-  utterance.onerror = () => {
-    status.textContent = `${rule.title} örneği seslendirilemedi; cihazda ar-SA sesi olmayabilir.`;
-  };
-  window.speechSynthesis.speak(utterance);
-});
+
+  const started = await window.KuranAI?.startRecording?.(status);
+  if (!started) return;
+  button.dataset.phase = 'finish';
+  button.textContent = 'Kaydı Durdur ve Kontrol Et';
+}
 
 renderTajwidCards();
 renderTracking();

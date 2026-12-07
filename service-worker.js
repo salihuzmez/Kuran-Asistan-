@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kuran-asistani-v8';
+const CACHE_NAME = 'kuran-asistani-v9';
 const APP_SHELL = [
   './',
   './index.html',
@@ -6,6 +6,7 @@ const APP_SHELL = [
   './yetiskinler.html',
   './sureler.html',
   './styles.css',
+  './ai-learning.js',
   './learning.js',
   './practice.js',
   './adult-modules.js',

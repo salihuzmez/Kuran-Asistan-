@@ -8,6 +8,24 @@ let selectedSurah = surahs[0];
 let playbackVersion = 0;
 let isPlayingSurah = false;
 
+const surahNumbers = {
+  fatiha: 1, fil: 105, kureys: 106, maun: 107, kevser: 108,
+  kafirun: 109, nasr: 110, tebbet: 111, ihlas: 112, felak: 113, nas: 114,
+};
+
+function getSurahNumber(surah = selectedSurah) {
+  return surahNumbers[surah.id];
+}
+
+function makePracticeButton(className, text, action, surahNumber, ayahNumber) {
+  const button = makeElement('button', className, text);
+  button.type = 'button';
+  button.dataset.aiAction = action;
+  if (surahNumber) button.dataset.surahNumber = String(surahNumber);
+  if (ayahNumber) button.dataset.ayahNumber = String(ayahNumber);
+  return button;
+}
+
 function makeElement(tag, className, text) {
   const element = document.createElement(tag);
   if (className) element.className = className;
@@ -64,6 +82,17 @@ function renderVerses() {
     verseSection.append(line);
     verseSection.append(makeElement('span', 'surah-verse-number', String(index + 1)));
     addReadingAndMeaning(verseSection, verse);
+
+    const ayahNumber = index + 1;
+    const surahNumber = getSurahNumber();
+    const actions = makeElement('div', 'surah-ayah-actions');
+    actions.append(
+      makePracticeButton('button button-soft', 'Sureyi/Ayeti Dinle', 'listen-ayah', surahNumber, ayahNumber),
+      makePracticeButton('button button-soft', 'Kendi Sesimi Dinle', 'replay-self'),
+      makePracticeButton('button button-primary', 'Ezberi Sesli Oku', 'memorize-ayah', surahNumber, ayahNumber),
+      makePracticeButton('button button-soft', 'Kaydı Durdur', 'stop-self'),
+    );
+    verseSection.append(actions);
     surahText.append(verseSection);
   });
 }
@@ -93,6 +122,15 @@ function renderSurah() {
   renderVerses();
   renderSurahNavigation();
   playerStatus.textContent = `${selectedSurah.name} suresi · ${selectedSurah.verses.length} ayet`;
+
+  const aiControls = document.querySelector('#surah-ai-controls');
+  aiControls.replaceChildren();
+  aiControls.append(
+    makePracticeButton('button button-soft', 'Sureyi/Ayeti Dinle', 'listen-surah', getSurahNumber(), 1),
+    makePracticeButton('button button-soft', 'Kendi Sesimi Dinle', 'replay-self'),
+    makePracticeButton('button button-primary', 'Ezberi Sesli Oku', 'memorize-surah', getSurahNumber(), 1),
+    makePracticeButton('button button-soft', 'Kaydı Durdur', 'stop-self'),
+  );
 }
 
 function clearPlaybackHighlights() {
@@ -234,6 +272,74 @@ surahText.addEventListener('click', (event) => {
 
 playButton.addEventListener('click', playSurah);
 stopButton.addEventListener('click', () => stopPlayback());
+
+surahText.addEventListener('click', handleSurahAiAction);
+document.querySelector('#surah-ai-controls').addEventListener('click', handleSurahAiAction);
+
+async function handleSurahAiAction(event) {
+  const button = event.target.closest('[data-ai-action]');
+  if (!button) return;
+  const action = button.dataset.aiAction;
+
+  if (action === 'listen-ayah') {
+    window.KuranAI?.playEveryAyah?.(Number(button.dataset.surahNumber), Number(button.dataset.ayahNumber), playerStatus);
+  } else if (action === 'listen-surah') {
+    window.KuranAI?.playEveryAyah?.(Number(button.dataset.surahNumber), 1, playerStatus);
+  } else if (action === 'replay-self') {
+    window.KuranAI?.replayRecording?.(playerStatus);
+  } else if (action === 'stop-self') {
+    window.KuranAI?.stopRecording?.(playerStatus);
+  } else if (action === 'memorize-ayah' || action === 'memorize-surah') {
+    const surahNumber = Number(button.dataset.surahNumber);
+    const ayahNumber = Number(button.dataset.ayahNumber);
+    const verseText = action === 'memorize-ayah'
+      ? selectedSurah.verses[Math.max(0, ayahNumber - 1)]?.arabic
+      : selectedSurah.verses.map((verse) => verse.arabic).join(' ');
+    const started = await window.KuranAI?.startRecording?.(playerStatus);
+    if (!started) return;
+    button.textContent = 'Kaydını Durdur ve Gemini ile Kontrol Et';
+    button.dataset.aiAction = 'finish-memorize';
+    button.dataset.verifySurah = String(surahNumber);
+    button.dataset.verifyAyah = String(ayahNumber);
+    button.dataset.verifyText = verseText || '';
+    button.dataset.verifyMode = action;
+  } else if (action === 'finish-memorize') {
+    const ready = await window.KuranAI.finishRecording(playerStatus);
+    if (!ready) return;
+    playerStatus.textContent = 'Kayıt Gemini tarafından değerlendiriliyor…';
+    try {
+      const targetText = button.dataset.verifyText;
+      const result = await window.KuranAI.analyzeWithGemini(
+        `Şu Kur'an metnini ezber okuması olarak değerlendir: "${targetText}". Metindeki kelime doğruluğunu, artı fazladan kelimeleri ve telaffuzu kontrol et. Hedefe %80 veya üzeri kelime doğruluğu ve telaffuz varsa approved true yap.`,
+      );
+      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      if (!approved) {
+        playerStatus.textContent = `Ezber onaylanmadı: ${result.feedback || 'Metni tekrar inceleyip yeniden okuyun.'}`;
+        return;
+      }
+
+      if (button.dataset.verifyMode === 'memorize-surah') {
+        try {
+          const tracking = JSON.parse(localStorage.getItem('kuran-asistani-hatim-tracking-v1') || '{}');
+          tracking.memorizedSurahs = Array.isArray(tracking.memorizedSurahs) ? tracking.memorizedSurahs : [];
+          if (!tracking.memorizedSurahs.includes(selectedSurah.id)) tracking.memorizedSurahs.push(selectedSurah.id);
+          localStorage.setItem('kuran-asistani-hatim-tracking-v1', JSON.stringify(tracking));
+        } catch (error) {
+          console.warn('Ezber kaydı saklanamadı.', error);
+        }
+      }
+
+      window.KuranAI.awardGeneralPoints(10, 'Maşallah! Ezber onaylandı: +10 puan kazandın!');
+      window.KuranAI.celebrate('Ezberlendi! Tebrikler, çalışma başarılı oldu.');
+      window.KuranAsistani?.awardSurahCompletion?.(selectedSurah.id);
+      playerStatus.textContent = 'Ezberlendi! Ezber onayı ve puan kaydedildi.';
+      button.textContent = 'Ezberlendi';
+    } catch (error) {
+      console.error(error);
+      playerStatus.textContent = 'Gemini doğrulaması yapılamadı. İnternet veya API köprüsü bağlantısını kontrol edin.';
+    }
+  }
+}
 renderSurah();
 window.addEventListener('pagehide', () => stopPlayback(false));
 

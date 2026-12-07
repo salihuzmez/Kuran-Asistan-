@@ -60,6 +60,7 @@
         </div>
         <div class="tecvid-grid" id="tecvid-grid"></div>
         <p class="tecvid-status" id="tecvid-status" role="status" aria-live="polite">Örnekleri dinlemek için bir kural kartı seçin.</p>
+        <div class="tecvid-workspace" id="tecvid-workspace" hidden></div>
       </section>
 
       <section class="reading-practice" id="reading-practice" data-audience="adults" aria-labelledby="practice-title">
@@ -114,7 +115,7 @@
             <ul class="assessment-tips" id="assessment-tips">
               <li>Kırmızı kelimeleri yavaşça tekrar et; harflerin mahrecine ve med miktarına dikkat et.</li>
             </ul>
-            <p class="assessment-note">Bu önizleme yalnızca konuşmadan tanınan metni karşılaştırır; gerçek bir yapay zekâ veya ses temelli tecvid değerlendirme servisine bağlı değildir.</p>
+            <p class="assessment-note">Ses kaydı Gemini köprüsü üzerinden kelime, telaffuz ve tecvid hedefleriyle değerlendirilebilir.</p>
           </aside>
         </div>
       </section>
@@ -204,8 +205,16 @@
       <h2 id="letter-name"></h2>
       <p class="letter-pronunciation" id="letter-pronunciation"></p>
       <div class="dialog-tip" id="letter-tip"></div>
+      <p class="letter-ai-status" id="letter-ai-status" role="status" aria-live="polite">Önce doğru telaffuzu dinleyin.</p>
+      <div class="letter-ai-controls">
+        <button class="button button-soft" id="letter-listen" type="button">Telaffuzu Dinle</button>
+        <button class="button button-primary" id="letter-record" type="button">Mikrofona Bas ve Söyle</button>
+        <button class="button button-soft" id="letter-stop" type="button">Kaydı Durdur</button>
+        <button class="button button-soft" id="letter-replay" type="button" disabled>Kendi Sesimi Dinle</button>
+      </div>
     </dialog>
     <div class="learning-toast" id="learning-toast" role="status" aria-live="polite"></div>
+    <script src="./ai-learning.js" defer></script>
     <script src="./learning.js" defer></script>
     <script src="./practice.js" defer></script>
     <script src="./adult-modules.js" defer></script>

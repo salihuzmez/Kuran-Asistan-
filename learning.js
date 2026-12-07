@@ -106,6 +106,8 @@ let rewards = readRewards();
 let noticeTimeout;
 let celebrationTimeout;
 let successAudioContext;
+let activeLetter = null;
+let letterListenRequired = false;
 
 function localDateKey(date) {
   const year = date.getFullYear();
@@ -422,13 +424,19 @@ function recordDailyVisit() {
 function createLetterCards() {
   const grid = document.querySelector('#letter-grid');
   if (!grid) return;
+  grid.replaceChildren();
 
   arabicLetters.forEach((letter, index) => {
+    const complete = rewards.learnedLetters.includes(letter.character);
+    const firstIncompleteIndex = arabicLetters.findIndex((item) => !rewards.learnedLetters.includes(item.character));
+    const locked = index > firstIncompleteIndex && firstIncompleteIndex !== -1;
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'letter-card';
     card.dataset.letterIndex = String(index);
-    card.setAttribute('aria-label', `${letter.name} harfi, ${letter.sound} sesi`);
+    card.classList.toggle('is-complete', complete);
+    card.classList.toggle('is-locked', locked);
+    card.setAttribute('aria-label', `${letter.name} harfi, ${complete ? 'tamamlandı' : locked ? 'kilitli' : 'çalışılabilir'}`);
 
     const character = document.createElement('span');
     character.className = 'letter-character';
@@ -447,6 +455,14 @@ function createLetterCards() {
 
 function openLetter(letter) {
   const dialog = document.querySelector('#letter-dialog');
+  const letterIndex = arabicLetters.findIndex((item) => item.character === letter.character);
+  const firstIncompleteIndex = arabicLetters.findIndex((item) => !rewards.learnedLetters.includes(item.character));
+  if (letterIndex > firstIncompleteIndex && firstIncompleteIndex !== -1) {
+    showLearningNotice('Bu harfi açmak için önceki harfin telaffuz onayını tamamlayın.');
+    return;
+  }
+  activeLetter = letter;
+  letterListenRequired = false;
   document.querySelector('#selected-letter').textContent = letter.character;
   document.querySelector('#letter-name').textContent = `${letter.name} harfi`;
   document.querySelector('#letter-pronunciation').textContent = `Okunuşu: ${letter.sound}.`;
@@ -455,17 +471,17 @@ function openLetter(letter) {
   if (typeof dialog.showModal === 'function') dialog.showModal();
   else dialog.setAttribute('open', '');
 
-  if (!rewards.learnedLetters.includes(letter.character)) {
-    rewards.learnedLetters.push(letter.character);
-    rewards.points += LETTER_DISCOVERY_POINTS;
-    const saved = saveRewards();
-    renderRewards();
-    showLearningNotice(saved ? `${letter.name} harfini keşfettin: +${LETTER_DISCOVERY_POINTS} puan!` : 'Harf ilerlemen bu cihazda kaydedilemedi.');
-  }
-  if (isKidsContext()) awardKidsExperience(`letter:${letter.character}`, LETTER_EXPERIENCE_POINTS);
+  const status = document.querySelector('#letter-ai-status');
+  if (status) status.textContent = 'Önce doğru telaffuzu dinleyin.';
+  const replay = document.querySelector('#letter-replay');
+  if (replay) replay.disabled = true;
+  window.KuranAI?.playLetterSound?.(letter.character, status);
+  letterListenRequired = true;
 }
 
 function closeLetterDialog() {
+  window.KuranAI?.stopRecorder?.();
+  window.KuranAI?.stopTargetAudio?.();
   const dialog = document.querySelector('#letter-dialog');
   if (typeof dialog.close === 'function') dialog.close();
   else dialog.removeAttribute('open');
@@ -488,6 +504,68 @@ document.querySelector('#letter-grid')?.addEventListener('click', (event) => {
 });
 
 document.querySelector('[data-close-letter]')?.addEventListener('click', closeLetterDialog);
+
+document.querySelector('#letter-listen')?.addEventListener('click', () => {
+  if (!activeLetter) return;
+  const status = document.querySelector('#letter-ai-status');
+  window.KuranAI?.playLetterSound?.(activeLetter.character, status);
+  letterListenRequired = true;
+});
+
+document.querySelector('#letter-stop')?.addEventListener('click', () => {
+  window.KuranAI?.stopRecording?.(document.querySelector('#letter-ai-status'));
+});
+
+document.querySelector('#letter-replay')?.addEventListener('click', () => {
+  window.KuranAI?.replayRecording?.(document.querySelector('#letter-ai-status'));
+});
+
+document.querySelector('#letter-record')?.addEventListener('click', async (event) => {
+  if (!activeLetter) return;
+  const button = event.currentTarget;
+  const status = document.querySelector('#letter-ai-status');
+  if (button.dataset.phase === 'finish') {
+    const ready = await window.KuranAI.finishRecording(status);
+    if (!ready) return;
+    try {
+      const result = await window.KuranAI.analyzeWithGemini(
+        `Arapça "${activeLetter.character}" (${activeLetter.name}) harfinin telaffuzunu değerlendir. Sesi hedef harfle doğru ses, mahreç ve uzunluk açısından karşılaştır. approved true; accuracy ve pronunciation 0-100; yanlış telaffuzsa false yap.`,
+      );
+      const approved = result.approved === true || (Number(result.accuracy) >= 80 && Number(result.pronunciation) >= 70);
+      if (!approved) {
+        status.textContent = `Henüz onaylanmadı: ${result.feedback || 'Harfi yineleyip tekrar deneyin.'}`;
+        button.dataset.phase = '';
+        button.textContent = 'Mikrofona Bas ve Söyle';
+        return;
+      }
+      if (!rewards.learnedLetters.includes(activeLetter.character)) {
+        rewards.learnedLetters.push(activeLetter.character);
+        rewards.points += LETTER_DISCOVERY_POINTS;
+        saveRewards();
+        createLetterCards();
+        renderRewards();
+        if (isKidsContext()) awardKidsExperience(`letter:${activeLetter.character}`, LETTER_EXPERIENCE_POINTS);
+      }
+      window.KuranAI.celebrate(`${activeLetter.name} harfi tamamlandı! +${LETTER_DISCOVERY_POINTS} puan.`);
+      status.textContent = 'Tebrikler, harfin telaffuzunu doğru tamamladın.';
+      button.dataset.phase = '';
+      button.textContent = 'Tekrar Söyle';
+    } catch (error) {
+      console.error(error);
+      status.textContent = 'Gemini doğrulaması yapılamadı. İnternet bağlantısını kontrol edin.';
+    }
+    return;
+  }
+  if (!letterListenRequired) {
+    status.textContent = 'Önce harfin doğru telaffuzunu dinleyin.';
+    return;
+  }
+  const started = await window.KuranAI?.startRecording?.(status);
+  if (!started) return;
+  document.querySelector('#letter-replay')?.removeAttribute('disabled');
+  button.dataset.phase = 'finish';
+  button.textContent = 'Kaydı Durdur ve Kontrol Et';
+});
 document.querySelector('#letter-dialog')?.addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeLetterDialog();
 });
