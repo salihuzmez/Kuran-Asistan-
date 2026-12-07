@@ -235,17 +235,23 @@ Cevabın kısa, net ve tamamen Türkçe olsun.`;
   }
 
   document.addEventListener("click", function (e) {
-    const btn = e.target.closest("button");
+    const btn = e.target.closest("button, [role='button'], [class*='close'], span, a");
     if (!btn) return;
     const label = (btn.textContent || "").trim();
     const container = getCardContainer(btn);
 
-    if (label === "X" || label === "×" || btn.getAttribute("aria-label")?.toLowerCase().includes("kapat")) {
+    if (/^[x×✕✖]$/i.test(label) || btn.id.toLowerCase().includes("close") || btn.className.toLowerCase().includes("close") || (btn.getAttribute("aria-label") || "").toLowerCase().includes("kapat")) {
       e.preventDefault();
       e.stopImmediatePropagation();
       stopAllAudio();
-      const modal = btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='overlay']");
-      if (modal) modal.style.display = "none";
+      const modal = btn.closest("[role='dialog'], .modal, [class*='modal'], [class*='overlay'], [class*='backdrop'], [class*='dialog']") || btn.parentElement?.parentElement;
+      if (modal) {
+        modal.style.display = "none";
+        modal.classList.remove("active", "open", "show");
+      }
+      document.querySelectorAll("[class*='overlay'], [class*='backdrop'], .modal").forEach(el => {
+        if (getComputedStyle(el).position === "fixed") el.style.display = "none";
+      });
       return;
     }
 
