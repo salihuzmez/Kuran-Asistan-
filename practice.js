@@ -35,6 +35,8 @@ if (practice) {
     value: 'ayah',
     name: 'Müzzemmil Suresi, 4. ayet',
     text: 'وَرَتِّلِ الْقُرْآنَ تَرْتِيلًا',
+    surahNumber: 73,
+    ayahNumber: 4,
   };
   const select = document.querySelector('#practice-target-select');
   const optionGroup = document.querySelector('#letter-target-options');
@@ -49,6 +51,11 @@ if (practice) {
   const recognitionConstructor = window.SpeechRecognition || window.webkitSpeechRecognition;
   let currentTranscript = '';
   let recognition;
+  let mediaRecorder;
+  let recordedChunks = [];
+  let recordedAudioUrl = '';
+  let recordedAudio;
+  let mediaStream;
 
   const targets = new Map([[verse.value, verse]]);
   (window.KuranAsistani?.letters || []).forEach((letter) => {
@@ -222,7 +229,6 @@ if (practice) {
     renderTarget(target, result.targetStatuses);
     renderWords(recognizedText, spokenWords, result.spokenStatuses);
     giveFeedback(target, result);
-    repeatButton.disabled = !currentTranscript;
     speechStatus.textContent = 'Okuman değerlendirildi. Kırmızı kelimeleri tekrar çalışabilirsin.';
     if (fromSpeech && practice.dataset.audience === 'kids' && result.accuracy >= 80) {
       const reward = window.KuranAsistani?.awardKidsPractice?.(target.value, result.accuracy);
@@ -240,17 +246,56 @@ if (practice) {
     setTips(['Hedefi tane tane oku; istersen doğrusunu dinleyerek başlayabilirsin.']);
     speechStatus.textContent = 'Yeni hedef seçildi. Hazır olduğunda sesli oku.';
     repeatButton.disabled = true;
+    clearRecordedAudio();
     manualTranscript.value = '';
   }
 
-  function startSpeechRecognition() {
+  function clearRecordedAudio() {
+    if (recordedAudioUrl) URL.revokeObjectURL(recordedAudioUrl);
+    recordedAudioUrl = '';
+    recordedChunks = [];
+    if (recordedAudio) {
+      recordedAudio.pause();
+      recordedAudio = null;
+    }
+  }
+
+  async function startSpeechRecognition() {
     if (practice.dataset.audience === 'kids') window.KuranAsistani?.prepareKidsAudio?.();
+    clearRecordedAudio();
+    repeatButton.disabled = true;
+
     if (!recognitionConstructor) {
       speechStatus.textContent = 'Bu tarayıcı ar-SA ses tanımayı desteklemiyor. Metni elle girerek değerlendirebilirsin.';
       return;
     }
 
+    if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
+      speechStatus.textContent = 'Bu tarayıcı mikrofon kaydını desteklemiyor. Metni elle girebilirsin.';
+      return;
+    }
+
     try {
+      mediaStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+      const preferredTypes = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4'];
+      const mimeType = preferredTypes.find((type) => MediaRecorder.isTypeSupported(type));
+      mediaRecorder = new MediaRecorder(mediaStream, mimeType ? { mimeType } : undefined);
+      mediaRecorder.ondataavailable = (event) => {
+        if (event.data.size > 0) recordedChunks.push(event.data);
+      };
+      mediaRecorder.onstop = () => {
+        if (!recordedChunks.length) {
+          speechStatus.textContent = 'Mikrofon kaydı alınamadı. Tekrar deneyin.';
+          return;
+        }
+        const mimeType = mediaRecorder.mimeType || 'audio/webm';
+        const recording = new Blob(recordedChunks, { type: mimeType });
+        recordedAudioUrl = URL.createObjectURL(recording);
+        repeatButton.disabled = false;
+        speechStatus.textContent = 'Kayıt hazır. Tekrar dinle düğmesiyle sesini dinleyebilirsin.';
+      };
+      mediaRecorder.start();
+
       recognition = new recognitionConstructor();
       recognition.lang = 'ar-SA';
       recognition.continuous = false;
@@ -293,16 +338,63 @@ if (practice) {
   }
 
   function stopSpeechRecognition() {
-    if (!recognition) return;
-    try {
-      recognition.stop();
-    } catch (error) {
-      console.warn('Ses tanıma durdurulamadı.', error);
-      speechStatus.textContent = 'Ses tanıma durdurulamadı. Sayfayı yenileyip tekrar deneyin.';
+    if (recognition) {
+      try {
+        recognition.stop();
+      } catch (error) {
+        console.warn('Ses tanıma durdurulamadı.', error);
+        speechStatus.textContent = 'Ses tanıma durdurulamadı. Sayfayı yenileyip tekrar deneyin.';
+      }
     }
+    if (mediaRecorder?.state !== 'inactive') {
+      mediaRecorder.stop();
+    }
+    mediaStream?.getTracks().forEach((track) => track.stop());
+    mediaStream = undefined;
   }
 
-  function speakArabic(text) {
+  function playRecordedAudio() {
+    if (!recordedAudioUrl) {
+      speechStatus.textContent = 'Henüz kaydedilmiş ses yok. Önce mikrofona basıp oku.';
+      return;
+    }
+    if (recordedAudio) recordedAudio.pause();
+    recordedAudio = new Audio(recordedAudioUrl);
+    recordedAudio.onended = () => {
+      speechStatus.textContent = 'Kaydını dinledin. İstersen tekrar okuyabilirsin.';
+    };
+    recordedAudio.onerror = () => {
+      speechStatus.textContent = 'Kaydedilen ses oynatılamadı.';
+    };
+    recordedAudio.play().catch(() => {
+      speechStatus.textContent = 'Kaydedilen ses oynatılamadı.';
+    });
+  }
+
+  function getEveryAyahUrl(target) {
+    if (target !== verse) return null;
+    const surah = String(verse.surahNumber).padStart(3, '0');
+    const ayah = String(verse.ayahNumber).padStart(3, '0');
+    return `https://everyayah.com/data/Alafasy_128kbps/${surah}${ayah}.mp3`;
+  }
+
+  function speakArabic(text, target = getCurrentTarget()) {    const everyAyahUrl = getEveryAyahUrl(target);
+    if (everyAyahUrl) {
+      if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+      if (recordedAudio) recordedAudio.pause();
+      const hafizAudio = new Audio(everyAyahUrl);
+      speechStatus.textContent = 'Seçili ayet gerçek hafız tilavetiyle dinletiliyor…';
+      hafizAudio.onended = () => {
+        speechStatus.textContent = 'Ayet tilaveti tamamlandı.';
+      };
+      hafizAudio.onerror = () => {
+        speechStatus.textContent = 'Hafız tilaveti yüklenemedi. İnternet bağlantınızı kontrol edin.';
+      };
+      hafizAudio.play().catch(() => {
+        speechStatus.textContent = 'Hafız tilaveti başlatılamadı.';
+      });
+      return;
+    }
     if (!('speechSynthesis' in window) || !('SpeechSynthesisUtterance' in window)) {
       speechStatus.textContent = 'Bu tarayıcı sesli okumayı desteklemiyor.';
       return;
@@ -321,7 +413,7 @@ if (practice) {
   select.addEventListener('change', resetPractice);
   startButton.addEventListener('click', startSpeechRecognition);
   stopButton.addEventListener('click', stopSpeechRecognition);
-  repeatButton.addEventListener('click', () => speakArabic(currentTranscript));
+  repeatButton.addEventListener('click', playRecordedAudio);
   document.querySelector('#speak-target').addEventListener('click', () => speakArabic(getCurrentTarget().text));
   document.querySelector('#evaluate-manual').addEventListener('click', () => {
     if (!manualTranscript.value.trim()) {
