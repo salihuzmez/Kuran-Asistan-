@@ -134,6 +134,7 @@ if (practice) {
 
     const targetStatuses = Array(targetWords.length).fill(false);
     const spokenStatuses = Array(spokenWords.length).fill(false);
+    const extraWords = [];
     let errors = 0;
     let row = targetWords.length;
     let column = spokenWords.length;
@@ -157,6 +158,7 @@ if (practice) {
         row -= 1;
       } else {
         spokenStatuses[column - 1] = false;
+        extraWords.push(spokenWords[column - 1]);
         errors += 1;
         column -= 1;
       }
@@ -165,8 +167,9 @@ if (practice) {
     return {
       targetStatuses,
       spokenStatuses,
+      extraWords,
       errors,
-      accuracy: Math.max(0, Math.round((1 - errors / Math.max(targetWords.length, 1)) * 100)),
+      accuracy: Math.max(0, Math.round((1 - errors / Math.max(targetWords.length, spokenWords.length, 1)) * 100)),
     };
   }
 
@@ -184,6 +187,14 @@ if (practice) {
     const audience = practice.dataset.audience;
 
     if (audience === 'kids') {
+      if (result.extraWords.length > 0) {
+        message.textContent = 'Hedef ayette olmayan fazla kelimeler okundu.';
+        setTips([
+          'Yalnızca ekrandaki hedef ayeti okuyup fazladan kelime ekleme.',
+          'Fazla kelimeler okunduğu için doğruluk puanı düşürüldü.',
+        ]);
+        return;
+      }
       if (result.accuracy === 100) {
         message.textContent = 'Harika okudun! Bütün kelimeler doğru, yıldız gibi parladın! 🌟';
         setTips(['İstersen başka bir harf seçip yeni puanlar keşfedebilirsin.']);
@@ -194,6 +205,16 @@ if (practice) {
         message.textContent = 'Güzel bir başlangıç yaptın! Hadi bir kez daha, acele etmeden deneyelim.';
         setTips(['Önce hedefi dinle, sonra kısa kısa tekrar et.', 'Her denemende biraz daha ilerliyorsun!']);
       }
+      return;
+    }
+
+    if (result.extraWords.length > 0) {
+      message.textContent = 'Hedef ayette olmayan fazla kelimeler okundu.';
+      setTips([
+        `Fazladan okunan kelime veya kelimeler: ${result.extraWords.join(' ')}.`,
+        'Yalnızca hedef ayetteki kelimeleri tane tane okuyun.',
+        'Fazla okuma doğruluk puanından düşüldü.',
+      ]);
       return;
     }
 
@@ -360,10 +381,19 @@ if (practice) {
         recognition.stop();
       } catch (error) {
         console.warn('Ses tanıma durdurulamadı.', error);
-        speechStatus.textContent = 'Ses tanıma durdurulamadı. Sayfayı yenileyip tekrar deneyin.';
       }
+      try {
+        recognition.abort?.();
+      } catch (error) {
+        console.warn('Ses tanıma iptal edilemedi.', error);
+      }
+      recognition = undefined;
     }
+
     stopRecording();
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    speechStatus.textContent = 'Okuma kaydı durduruldu. İstersen tekrar dinleyebilirsin.';
   }
 
   function playRecordedAudio() {
