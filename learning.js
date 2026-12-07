@@ -488,6 +488,7 @@ function openLetter(letter) {
     stop.hidden = false;
   }
   if (replay) replay.disabled = true;
+  if (replay) replay.disabled = true;
   letterListenRequired = true;
 }
 
@@ -515,7 +516,16 @@ document.querySelector('#letter-grid')?.addEventListener('click', (event) => {
   if (letter) openLetter(letter);
 });
 
-document.querySelector('[data-close-letter]')?.addEventListener('click', closeLetterDialog);
+document.querySelector('[data-close-letter]')?.addEventListener('click', (event) => {
+  event.preventDefault();
+  event.stopPropagation();
+  closeLetterDialog();
+});
+
+document.querySelector('#letter-dialog')?.addEventListener('cancel', (event) => {
+  event.preventDefault();
+  closeLetterDialog();
+});
 
 document.querySelector('#letter-listen')?.addEventListener('click', () => {
   if (!activeLetter) return;
@@ -613,6 +623,7 @@ document.querySelector('#letter-record')?.addEventListener('click', async (event
     stop.disabled = false;
     stop.hidden = false;
   }
+  button.disabled = false;
   status.textContent = 'Dinliyorum, harfi söyleyin…';
   button.dataset.phase = 'finish';
   button.textContent = 'Kaydı Durdur ve Kontrol Et';

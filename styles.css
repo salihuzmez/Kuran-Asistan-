@@ -441,7 +441,7 @@ button:disabled { cursor: not-allowed; opacity: .48; }
 .mobile-nav { display: none; }
 .lesson-dialog { position: fixed; width: min(420px, calc(100% - 32px)); padding: 27px; border: 1px solid #e7ebe3; border-radius: 18px; background: #fffefa; color: var(--ink); box-shadow: 0 24px 80px rgba(22, 38, 28, .24); }
 .lesson-dialog::backdrop { background: rgba(27, 40, 32, .48); backdrop-filter: blur(3px); pointer-events: none; }
-.dialog-close { position: absolute; top: 14px; right: 15px; display: grid; width: 31px; height: 31px; place-items: center; border: 0; border-radius: 50%; background: #f0f2ec; color: #6d786f; cursor: pointer; font-size: 22px; line-height: 1; }
+.dialog-close { z-index: 5; pointer-events: auto !important; position: absolute; top: 14px; right: 15px; display: grid; width: 31px; height: 31px; place-items: center; border: 0; border-radius: 50%; background: #f0f2ec; color: #6d786f; cursor: pointer; font-size: 22px; line-height: 1; }
 .dialog-arabic { margin: 20px 0 8px; color: #487150; font-family: var(--serif); font-size: 38px; text-align: center; }
 .lesson-dialog h2 { margin: 0; font-family: 'Manrope', sans-serif; font-size: 20px; letter-spacing: -.6px; text-align: center; }
 .lesson-dialog > p:not(.dialog-arabic) { margin: 10px 0 16px; color: #778078; font-size: 13px; line-height: 1.7; text-align: center; }
