@@ -72,18 +72,45 @@ function stopRecorder() {
 function finishRecording(statusElement) {
   return new Promise((resolve) => {
     if (!state.recorder || state.recorder.state === 'inactive') {
-      if (statusElement) statusElement.textContent = 'Kayıt durduruldu.';
-      resolve(Boolean(state.blob));
+      if (!state.blob) {
+        showUserError(statusElement, 'Ses kaydı bulunamadı. Lütfen tekrar mikrofonla okuyun.');
+        resolve(false);
+      } else {
+        if (statusElement) statusElement.textContent = 'Kayıt kaydedildi; analiz başlıyor…';
+        resolve(true);
+      }
       return;
     }
+
     const recorder = state.recorder;
-    const originalOnStop = recorder.onstop;
-    recorder.onstop = (event) => {
-      if (originalOnStop) originalOnStop(event);
+    const finishTimeout = window.setTimeout(() => {
+      showUserError(statusElement, 'Ses kaydı sonlandırılamadı. Mikrofona tekrar izin verip yeniden deneyin.');
+      resolve(false);
+    }, 5000);
+
+    recorder.onstop = () => {
+      window.clearTimeout(finishTimeout);
+      if (!state.chunks.length) {
+        showUserError(statusElement, 'Mikrofon kaydı alınamadı. Mikrofon kullanım iznini ve cihazı kontrol edin.');
+        resolve(false);
+        return;
+      }
+      const mime = recorder.mimeType || state.chunks[0]?.type || 'audio/webm';
+      state.blob = new Blob(state.chunks, { type: mime });
+      state.blobUrl = URL.createObjectURL(state.blob);
       if (statusElement) statusElement.textContent = 'Kayıt kaydedildi; analiz başlıyor…';
-      resolve(Boolean(state.blob));
+      resolve(true);
     };
-    stopRecorder();
+
+    try {
+      recorder.stop();
+    } catch (error) {
+      window.clearTimeout(finishTimeout);
+      showUserError(statusElement, 'Ses kaydı durdurulamadı. Sayfayı yenileyip tekrar deneyin.');
+      resolve(false);
+    }
+    state.stream?.getTracks().forEach((track) => track.stop());
+    state.stream = null;
   });
 }
 
@@ -121,8 +148,27 @@ async function startRecording(statusElement) {
     return true;
   } catch (error) {
     console.warn('Mikrofon kaydı başlatılamadı.', error);
-    if (statusElement) statusElement.textContent = 'Mikrofon izni verilmedi veya cihaz erişilemedi.';
+    const messages = {
+      NotAllowedError: 'Mikrofon izni verilmedi. Tarayıcı adres çubuğundaki mikrofon simgesinden izin verin.',
+      PermissionDeniedError: 'Mikrofon izni reddedildi. Tarayıcı ayarlarından bu site için mikrofonu açın.',
+      NotFoundError: 'Bu cihazda kullanılabilir bir mikrofon bulunamadı.',
+      NotReadableError: 'Mikrofon başka bir uygulama tarafından kullanılıyor. Mikrofonu kullanan uygulamayı kapatıp tekrar deneyin.',
+      SecurityError: 'Mikrofon için güvenli HTTPS veya localhost bağlantısı gerekir.',
+    };
+    showUserError(statusElement, messages[error.name] || 'Mikrofon başlatılamadı. İzinleri, cihazı ve internet bağlantısını kontrol edin.');
     return false;
+  }
+}
+
+function showUserError(statusElement, message) {
+  if (statusElement) {
+    statusElement.textContent = `Hata: ${message}`;
+  }
+  const toast = document.querySelector('#learning-toast') || document.querySelector('#toast');
+  if (toast) {
+    toast.textContent = `Hata: ${message}`;
+    toast.classList.add('is-visible');
+    window.setTimeout(() => toast.classList.remove('is-visible'), 4200);
   }
 }
 
@@ -183,17 +229,31 @@ async function analyzeWithGemini(prompt, durationHint = '') {
       ],
     }],
   };
-  const response = await fetch(GEMINI_URL, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify(body),
-  });
-  if (!response.ok) throw new Error(`Gemini köprüsü HTTP ${response.status}`);
-  const data = await response.json();
+  let response;
+  try {
+    response = await fetch(GEMINI_URL, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+  } catch (error) {
+    throw new Error('Gemini köprüsüne bağlanılamadı. İnternet bağlantınızı ve Netlify API adresini kontrol edin.');
+  }
+  if (!response.ok) throw new Error(`Gemini köprüsü şu HTTP hatasını verdi: ${response.status}.`);
+  let data;
+  try {
+    data = await response.json();
+  } catch (error) {
+    throw new Error('Gemini köprüsünden geçersiz yanıt geldi.');
+  }
   const text = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
   const match = text.match(/\{[\s\S]*\}/);
-  if (!match) throw new Error('Gemini analiz sonucu okunamadı.');
-  return JSON.parse(match[0]);
+  if (!match) throw new Error('Gemini sonucu JSON biçiminde gelmedi. Lütfen tekrar deneyin.');
+  try {
+    return JSON.parse(match[0]);
+  } catch (error) {
+    throw new Error('Gemini analiz sonucu çözümlenemedi. Lütfen tekrar deneyin.');
+  }
 }
 
 function awardGeneralPoints(amount, message) {
@@ -246,6 +306,7 @@ window.KuranAI = {
   stopRecording,
   finishRecording,
   replayRecording,
+  showUserError,
   stopTargetAudio,
   stopRecorder,
   speakExactText,

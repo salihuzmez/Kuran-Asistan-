@@ -314,11 +314,6 @@ if (practice) {
     stopTargetAudio();
     repeatButton.disabled = true;
 
-    if (!recognitionConstructor) {
-      resetRecordingControls('Bu tarayıcı ar-SA ses tanımayı desteklemiyor. Metni elle girerek değerlendirebilirsin.');
-      return;
-    }
-
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
       resetRecordingControls('Bu tarayıcı mikrofon kaydını desteklemiyor. Metni elle girebilirsin.');
       return;
@@ -355,6 +350,9 @@ if (practice) {
       startButton.disabled = true;
       stopButton.disabled = false;
 
+      if (!recognitionConstructor) {
+        speechStatus.textContent = 'Konuşma tanıma desteklenmiyor; mikrofon kaydı başladı. Kayıt bitince elle metin girip değerlendirebilirsiniz.';
+      } else {
       recognition = new recognitionConstructor();
       recognition.lang = 'ar-SA';
       recognition.continuous = false;
@@ -374,7 +372,6 @@ if (practice) {
         else speechStatus.textContent = 'Ses metne dönüştürülemedi. Biraz daha yakından ve yavaşça deneyin.';
       };
       recognition.onerror = (event) => {
-        stopRecording();
         const messages = {
           'not-allowed': 'Mikrofon izni verilmedi. Tarayıcı ayarlarından mikrofon erişimine izin verin.',
           'service-not-allowed': 'Tarayıcı konuşma tanıma servisine izin vermedi.',
@@ -383,13 +380,23 @@ if (practice) {
             network: 'Konuşma tanıma servisine bağlanılamadı. Bağlantınızı kontrol edin veya metni elle girin.',
         };
         const status = messages[event.error] || `Ses tanıma başarısız oldu (${event.error}). Metni elle girebilirsiniz.`;
-        resetRecordingControls(status);
+        startButton.disabled = true;
+        stopButton.disabled = false;
+        speechStatus.textContent = `${status} Mikrofon kaydı aktif; Durdur’a basarak kaydı sonlandırabilirsiniz.`;
       };
       recognition.onend = () => {
-        resetRecordingControls();
-        stopRecording();
+        if (recordingActive) {
+          speechStatus.textContent = 'Konuşma tanıma tamamlandı. Mikrofon kaydı devam ediyor; istediğinizde Durdur’a basın.';
+        }
       };
-      recognition.start();
+      try {
+        recognition.start();
+      } catch (error) {
+        console.warn('SpeechRecognition başlatılamadı; MediaRecorder kaydı devam ediyor.', error);
+        speechStatus.textContent = 'Konuşma tanıma desteklenmiyor; mikrofon kaydı aktif. Okuyup Durdur’a basın.';
+      }
+      }
+
     } catch (error) {
       stopSpeechRecognition();
       console.warn('Ses tanıma başlatılamadı.', error);

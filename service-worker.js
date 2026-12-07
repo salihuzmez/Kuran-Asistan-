@@ -1,4 +1,4 @@
-const CACHE_NAME = 'kuran-asistani-v10';
+const CACHE_NAME = 'kuran-asistani-v11';
 const APP_SHELL = [
   './',
   './index.html',

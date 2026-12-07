@@ -108,17 +108,39 @@ function createOnboarding() {
       const finishButton = overlay.querySelector('#onboarding-finish');
       const status = overlay.querySelector('#onboarding-status');
 
-      recordButton.addEventListener('click', async () => {
-        const started = await window.KuranAI?.startRecording?.(status);
-        if (!started) return;
+      recordButton.onclick = async () => {
+        if (recordButton.disabled) return;
         recordButton.disabled = true;
-        finishButton.disabled = false;
-      });
-
-      finishButton.addEventListener('click', async () => {
-        const ready = await window.KuranAI.finishRecording(status);
-        if (!ready) return;
         finishButton.disabled = true;
+        try {
+          const started = await window.KuranAI?.startRecording?.(status);
+          if (!started) {
+            recordButton.disabled = false;
+            return;
+          }
+          finishButton.disabled = false;
+          status.textContent = 'Mikrofon kaydı başladı. Metni sesli okuyup kaydı durdurun.';
+        } catch (error) {
+          console.error(error);
+          window.KuranAI?.showUserError?.(status, 'Mikrofon kaydı başlatılamadı. HTTPS/localhost ve mikrofon iznini kontrol edin.');
+          recordButton.disabled = false;
+        }
+      };
+
+      finishButton.onclick = async () => {
+        if (finishButton.disabled) return;
+        finishButton.disabled = true;
+        let ready = false;
+        try {
+          ready = await window.KuranAI.finishRecording(status);
+        } catch (error) {
+          console.error(error);
+          window.KuranAI?.showUserError?.(status, 'Ses kaydı durdurulamadı. Tekrar deneyin.');
+        }
+        if (!ready) {
+          recordButton.disabled = false;
+          return;
+        }
         status.textContent = 'Gemini okuma doğruluğunuzu, akıcılığınızı ve tecvidinizi analiz ediyor…';
         try {
           const result = await window.KuranAI.analyzeWithGemini(
@@ -142,10 +164,11 @@ function createOnboarding() {
           window.setTimeout(() => redirectForProfile(profile), 900);
         } catch (error) {
           console.error(error);
-          status.textContent = 'Seviye testi tamamlanamadı. İnterneti kontrol edip tekrar deneyin.';
+          window.KuranAI?.showUserError?.(status, 'Seviye testi Gemini ile tamamlanamadı. İnternet bağlantısını ve Netlify API köprüsünü kontrol edip tekrar deneyin.');
+          recordButton.disabled = false;
           finishButton.disabled = false;
         }
-      });
+      };
     });
   });
 
