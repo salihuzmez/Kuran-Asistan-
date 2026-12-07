@@ -1,54 +1,8 @@
-const CACHE_NAME = 'kuran-asistani-v15';
-const APP_SHELL = [
-  './',
-  './index.html',
-  './cocuklar.html',
-  './yetiskinler.html',
-  './sureler.html',
-  './styles.css',
-  './ai-learning.js',
-  './onboarding.js',
-  './learning.js',
-  './practice.js',
-  './adult-modules.js',
-  './sureler-data.js',
-  './sureler.js',
-  './app.js',
-  './manifest.webmanifest',
-  './icons/icon.svg',
-];
-
-self.addEventListener('install', (event) => {
-  event.waitUntil(
-    caches.open(CACHE_NAME)
-      .then((cache) => cache.addAll(APP_SHELL))
-      .then(() => self.skipWaiting()),
+self.addEventListener("install", () => self.skipWaiting());
+self.addEventListener("activate", e => {
+  e.waitUntil(
+    caches.keys().then(keys => Promise.all(keys.map(k => caches.delete(k))))
+      .then(() => self.clients.claim())
   );
 });
-
-self.addEventListener('activate', (event) => {
-  event.waitUntil(
-    caches.keys()
-      .then((keys) => Promise.all(keys
-        .filter((key) => key !== CACHE_NAME)
-        .map((key) => caches.delete(key))))
-      .then(() => self.clients.claim()),
-  );
-});
-
-self.addEventListener('fetch', (event) => {
-  if (event.request.method !== 'GET' || new URL(event.request.url).origin !== self.location.origin) return;
-
-  event.respondWith(
-    caches.match(event.request).then((cachedResponse) => {
-      if (cachedResponse) return cachedResponse;
-      return fetch(event.request).then((response) => {
-        if (response.ok) {
-          const responseCopy = response.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, responseCopy));
-        }
-        return response;
-      });
-    }),
-  );
-});
+self.addEventListener("fetch", e => e.respondWith(fetch(e.request)));
