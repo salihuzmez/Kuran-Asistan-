@@ -491,3 +491,7 @@ document.querySelector('[data-close-letter]')?.addEventListener('click', closeLe
 document.querySelector('#letter-dialog')?.addEventListener('click', (event) => {
   if (event.target === event.currentTarget) closeLetterDialog();
 });
+
+window.addEventListener('pagehide', () => {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+});

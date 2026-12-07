@@ -251,3 +251,7 @@ renderTracking();
 if (trackingLoadError) {
   document.querySelector('#hatim-save-status').textContent = 'Önceki kayıt okunamadı; yeni işaretlemeler kaydedildiğinde burada tutulacak.';
 }
+
+window.addEventListener('pagehide', () => {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+});

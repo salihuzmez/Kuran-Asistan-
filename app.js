@@ -159,6 +159,9 @@ window.addEventListener('appinstalled', () => {
 const todayLabel = new Intl.DateTimeFormat('tr-TR', { weekday: 'long', day: 'numeric', month: 'long' }).format(new Date());
 document.querySelector('#today-label').textContent = todayLabel.toLocaleUpperCase('tr-TR');
 renderProgress();
+window.addEventListener('pagehide', () => {
+  if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+});
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

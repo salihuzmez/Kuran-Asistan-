@@ -235,6 +235,7 @@ surahText.addEventListener('click', (event) => {
 playButton.addEventListener('click', playSurah);
 stopButton.addEventListener('click', () => stopPlayback());
 renderSurah();
+window.addEventListener('pagehide', () => stopPlayback(false));
 
 if ('serviceWorker' in navigator) {
   window.addEventListener('load', () => {

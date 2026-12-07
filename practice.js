@@ -55,7 +55,10 @@ if (practice) {
   let recordedChunks = [];
   let recordedAudioUrl = '';
   let recordedAudio;
+  let targetAudio;
   let mediaStream;
+  let recordingActive = false;
+  let recordingStarting = false;
 
   const targets = new Map([[verse.value, verse]]);
   (window.KuranAsistani?.letters || []).forEach((letter) => {
@@ -258,6 +261,8 @@ if (practice) {
   }
 
   function resetPractice() {
+    stopSpeechRecognition();
+    stopTargetAudio();
     const target = getCurrentTarget();
     currentTranscript = '';
     renderTarget(target);
@@ -281,18 +286,41 @@ if (practice) {
     }
   }
 
+  function stopTargetAudio() {
+    if (targetAudio) {
+      targetAudio.pause();
+      targetAudio.currentTime = 0;
+      targetAudio = null;
+    }
+    if ('speechSynthesis' in window) window.speechSynthesis.cancel();
+  }
+
+  function resetRecordingControls(status) {
+    recordingStarting = false;
+    recordingActive = false;
+    startButton.disabled = false;
+    stopButton.disabled = true;
+    if (status) speechStatus.textContent = status;
+  }
+
   async function startSpeechRecognition() {
+    if (recordingStarting || recordingActive) return;
+    recordingStarting = true;
+    startButton.disabled = true;
+    stopButton.disabled = true;
+
     if (practice.dataset.audience === 'kids') window.KuranAsistani?.prepareKidsAudio?.();
     clearRecordedAudio();
+    stopTargetAudio();
     repeatButton.disabled = true;
 
     if (!recognitionConstructor) {
-      speechStatus.textContent = 'Bu tarayıcı ar-SA ses tanımayı desteklemiyor. Metni elle girerek değerlendirebilirsin.';
+      resetRecordingControls('Bu tarayıcı ar-SA ses tanımayı desteklemiyor. Metni elle girerek değerlendirebilirsin.');
       return;
     }
 
     if (!navigator.mediaDevices?.getUserMedia || !window.MediaRecorder) {
-      speechStatus.textContent = 'Bu tarayıcı mikrofon kaydını desteklemiyor. Metni elle girebilirsin.';
+      resetRecordingControls('Bu tarayıcı mikrofon kaydını desteklemiyor. Metni elle girebilirsin.');
       return;
     }
 
@@ -322,6 +350,10 @@ if (practice) {
         speechStatus.textContent = 'Kayıt hazır. Tekrar dinle düğmesiyle sesini dinleyebilirsin.';
       };
       mediaRecorder.start();
+      recordingActive = true;
+      recordingStarting = false;
+      startButton.disabled = true;
+      stopButton.disabled = false;
 
       recognition = new recognitionConstructor();
       recognition.lang = 'ar-SA';
@@ -348,26 +380,26 @@ if (practice) {
           'service-not-allowed': 'Tarayıcı konuşma tanıma servisine izin vermedi.',
           'no-speech': 'Ses algılanmadı. Mikrofona yaklaşarak tekrar deneyin.',
           'language-not-supported': 'Bu tarayıcı ar-SA dilini desteklemiyor; metni elle girebilirsiniz.',
-          network: 'Konuşma tanıma servisine bağlanılamadı. Bağlantınızı kontrol edin veya metni elle girin.',
+            network: 'Konuşma tanıma servisine bağlanılamadı. Bağlantınızı kontrol edin veya metni elle girin.',
         };
-        speechStatus.textContent = messages[event.error] || `Ses tanıma başarısız oldu (${event.error}). Metni elle girebilirsiniz.`;
+        const status = messages[event.error] || `Ses tanıma başarısız oldu (${event.error}). Metni elle girebilirsiniz.`;
+        resetRecordingControls(status);
       };
       recognition.onend = () => {
-        startButton.disabled = false;
-        stopButton.disabled = true;
+        resetRecordingControls();
         stopRecording();
       };
       recognition.start();
     } catch (error) {
-      stopRecording();
-      startButton.disabled = false;
-      stopButton.disabled = true;
+      stopSpeechRecognition();
       console.warn('Ses tanıma başlatılamadı.', error);
-      speechStatus.textContent = 'Ses tanıma başlatılamadı. Mikrofon iznini ve HTTPS bağlantısını kontrol edin.';
+      resetRecordingControls('Ses tanıma başlatılamadı. Mikrofon iznini ve HTTPS bağlantısını kontrol edin.');
     }
   }
 
   function stopRecording() {
+    recordingStarting = false;
+    recordingActive = false;
     if (mediaRecorder?.state !== 'inactive') {
       mediaRecorder.stop();
     }
@@ -376,6 +408,11 @@ if (practice) {
   }
 
   function stopSpeechRecognition() {
+    stopTargetAudio();
+    if (recordedAudio) {
+      recordedAudio.pause();
+      recordedAudio.currentTime = 0;
+    }
     if (recognition) {
       try {
         recognition.stop();
@@ -391,9 +428,7 @@ if (practice) {
     }
 
     stopRecording();
-    startButton.disabled = false;
-    stopButton.disabled = true;
-    speechStatus.textContent = 'Okuma kaydı durduruldu. İstersen tekrar dinleyebilirsin.';
+    resetRecordingControls('Okuma kaydı durduruldu. İstersen tekrar dinleyebilirsin.');
   }
 
   function playRecordedAudio() {
@@ -426,15 +461,18 @@ if (practice) {
     if (everyAyahUrl) {
       if ('speechSynthesis' in window) window.speechSynthesis.cancel();
       if (recordedAudio) recordedAudio.pause();
-      const hafizAudio = new Audio(everyAyahUrl);
+      stopTargetAudio();
+      targetAudio = new Audio(everyAyahUrl);
       speechStatus.textContent = 'Seçili ayet gerçek hafız tilavetiyle dinletiliyor…';
-      hafizAudio.onended = () => {
+      targetAudio.onended = () => {
         speechStatus.textContent = 'Ayet tilaveti tamamlandı.';
+        targetAudio = null;
       };
-      hafizAudio.onerror = () => {
+      targetAudio.onerror = () => {
         speechStatus.textContent = 'Hafız tilaveti yüklenemedi. İnternet bağlantınızı kontrol edin.';
+        targetAudio = null;
       };
-      hafizAudio.play().catch(() => {
+      targetAudio.play().catch(() => {
         speechStatus.textContent = 'Hafız tilaveti başlatılamadı.';
       });
       return;
@@ -443,7 +481,7 @@ if (practice) {
       speechStatus.textContent = 'Bu tarayıcı sesli okumayı desteklemiyor.';
       return;
     }
-    window.speechSynthesis.cancel();
+    stopTargetAudio();
     const utterance = new SpeechSynthesisUtterance(text);
     utterance.lang = 'ar-SA';
     utterance.rate = 0.75;
@@ -471,4 +509,6 @@ if (practice) {
   if (!recognitionConstructor) {
     speechStatus.textContent = 'Bu tarayıcı ar-SA mikrofon tanımayı desteklemiyor; metni elle girerek devam edebilirsin.';
   }
+
+  window.addEventListener('pagehide', stopSpeechRecognition);
 }
