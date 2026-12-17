@@ -423,7 +423,7 @@ function recordDailyVisit() {
 
 function createLetterCards() {
   const grid = document.querySelector('#letter-grid');
-  if (!grid) return;
+  if (!grid || grid.hasAttribute('data-elifba-direct-grid')) return;
   grid.replaceChildren();
 
   arabicLetters.forEach((letter, index) => {

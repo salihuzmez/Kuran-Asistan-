@@ -1,4 +1,4 @@
-const GEMINI_URL = 'https://kuran-asistan.netlify.app/.netlify/functions/gemini';
+const GEMINI_URL = '/.netlify/functions/gemini';
 
 const state = {
   recorder: null,
@@ -274,7 +274,8 @@ async function analyzeWithGemini(prompt, durationHint = '') {
   } catch (error) {
     throw new Error('Gemini köprüsünden geçersiz yanıt geldi.');
   }
-  const text = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
+  const candidateText = data?.candidates?.[0]?.content?.parts?.map((part) => part.text || '').join('') || '';
+  const text = data?.text || data?.reply || candidateText;
   const match = text.match(/\{[\s\S]*\}/);
   if (!match) throw new Error('Gemini sonucu JSON biçiminde gelmedi. Lütfen tekrar deneyin.');
   try {

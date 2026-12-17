@@ -11,16 +11,22 @@ exports.handler = async function (event) {
   }
 
   try {
-    const apiKey = process.env.GEMINI_API_KEY;
+    const apiKey = (process.env.GEMINI_API_KEY || process.env.GOOGLE_API_KEY || "").trim();
     if (!apiKey) {
-      return { statusCode: 500, headers, body: JSON.stringify({ error: "GEMINI_API_KEY eksik" }) };
+      return {
+        statusCode: 500,
+        headers,
+        body: JSON.stringify({
+          error: "GEMINI_API_KEY veya GOOGLE_API_KEY Netlify ortam değişkeni tanımlı değil."
+        })
+      };
     }
 
     const body = JSON.parse(event.body || "{}");
     const contents = body.contents || (body.prompt ? [{ parts: [{ text: body.prompt }] }] : []);
 
     const response = await fetch(
-      `https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=${apiKey}`,
+      `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-lite:generateContent?key=${apiKey}`,
       {
         method: "POST",
         headers: { "Content-Type": "application/json" },
